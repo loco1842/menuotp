@@ -10,11 +10,17 @@ MenuOTPCore gains Backup encode and decode:
 
 **Blocked by:** 05 (Import QR images from files)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] A Backup round trip preserves every Account field and the order
-- [ ] A wrong password fails with a clear error and leaves the Vault unchanged
-- [ ] Corrupt or truncated files and unknown format versions are rejected
-- [ ] Empty passwords are rejected by the core
+- [x] A Backup round trip preserves every Account field and the order
+- [x] A wrong password fails with a clear error and leaves the Vault unchanged
+- [x] Corrupt or truncated files and unknown format versions are rejected
+- [x] Empty passwords are rejected by the core
 - [ ] The Backup sheet requires matching passwords of at least 8 characters and shows the unrecoverable-password warning
 - [ ] Importing a Backup appends its Accounts (Duplicates included) and shows the import summary
+
+## Comments
+
+Implemented on integration branch `menuotp-v1` (merge `d252b84`; code-review fixes merged in `41278b9`). Ticked boxes are verified by `swift test --package-path MenuOTPKit` or the build; unticked boxes are built but need checking by hand in the signed app.
+
+**Manual checks:** Backup sheet: matching passwords >= 8 chars and warning; save panel; Backup file in Import from files asks password and shows summary (core append + Duplicates is tested). MenuOTPCore uses CommonCrypto for PBKDF2 only.

@@ -4,11 +4,17 @@
 
 **Blocked by:** 01 (Walking skeleton)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] Vault filtering in MenuOTPCore matches Display Name, Issuer or Label, ignoring case, and keeps Vault order
+- [x] Vault filtering in MenuOTPCore matches Display Name, Issuer or Label, ignoring case, and keeps Vault order
 - [ ] The filter field is focused whenever the popover opens
 - [ ] The first match is selected automatically when the filter changes
 - [ ] ↑/↓ move the selection and keep it scrolled into view
 - [ ] Return copies the selected Code and closes the popover; Esc closes it
 - [ ] ⌥⌘T opens the popover from any app
+
+## Comments
+
+Implemented on integration branch `menuotp-v1` (merge `58fc497`; code-review fixes merged in `41278b9`). Ticked boxes are verified by `swift test --package-path MenuOTPKit` or the build; unticked boxes are built but need checking by hand in the signed app.
+
+**Manual checks:** Filter focused on every open; first match auto-selected; up/down move and scroll; Return copies and closes; Esc closes; Option-Cmd-T opens the popover from another app.

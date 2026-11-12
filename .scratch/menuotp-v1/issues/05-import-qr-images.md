@@ -8,11 +8,17 @@ This ticket adds:
 
 **Blocked by:** 02 (Paste URI)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] Import only ever appends; it never replaces or merges existing Accounts
-- [ ] Importing the same payload twice yields two Accounts, both marked as Duplicates
-- [ ] The summary counts added Accounts, lists skipped entries with reasons, and counts Duplicates among the added
-- [ ] The QR decoder returns the payload of a committed fixture QR image (the one adapter test)
+- [x] Import only ever appends; it never replaces or merges existing Accounts
+- [x] Importing the same payload twice yields two Accounts, both marked as Duplicates
+- [x] The summary counts added Accounts, lists skipped entries with reasons, and counts Duplicates among the added
+- [x] The QR decoder returns the payload of a committed fixture QR image (the one adapter test)
 - [ ] Import from files… allows multiple selection; images with no readable QR are listed as skipped
 - [ ] The import summary is shown after every Import
+
+## Comments
+
+Implemented on integration branch `menuotp-v1` (merge `5d7c3c1`; code-review fixes merged in `41278b9`). Ticked boxes are verified by `swift test --package-path MenuOTPKit` or the build; unticked boxes are built but need checking by hand in the signed app.
+
+**Manual checks:** File picker multi-select; no-QR and non-image files listed as skipped; summary sheet shown after every Import.

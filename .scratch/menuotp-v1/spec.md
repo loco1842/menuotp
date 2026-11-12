@@ -1,6 +1,6 @@
 # MenuOTP v1: a menubar TOTP app
 
-Status: ready-for-agent
+Status: resolved
 
 ## Problem Statement
 
