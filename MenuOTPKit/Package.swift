@@ -13,7 +13,8 @@ let package = Package(
         .package(url: "https://github.com/sindresorhus/KeyboardShortcuts", from: "3.1.0"),
     ],
     targets: [
-        // All domain logic. Foundation + CryptoKit only; never reads the clock.
+        // All domain logic. Foundation + CryptoKit only (plus CommonCrypto for the Backup's PBKDF2,
+        // which CryptoKit lacks); never reads the clock.
         .target(name: "MenuOTPCore"),
         // Platform adapters (Keychain VaultStore, global hotkey, QR decoder).
         .target(

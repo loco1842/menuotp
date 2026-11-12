@@ -12,7 +12,9 @@ public struct ImportInput: Equatable, Sendable {
         case payload(String)
         /// The source produced no payload; reported in the summary as skipped.
         case failed(ImportSkipReason)
-        // Ticket 08: `case backup(Data, password: String)`.
+        /// A Backup file's bytes and the password to open it with; its Accounts are restored
+        /// with their Display Names, Links, added dates and order.
+        case backup(Data, password: String)
     }
 
     public init(source: String, content: Content) {
@@ -31,6 +33,8 @@ public struct ImportInput: Equatable, Sendable {
 
 /// Why an entry wasn't added. Grows as Import learns new sources.
 public enum ImportSkipReason: Equatable, Sendable, LocalizedError {
+    /// A Backup couldn't be opened (wrong password, damaged file, newer format).
+    case backup(BackupError)
     /// The file couldn't be read as an image.
     case unreadableImage
     /// The image holds no readable QR code.
@@ -54,6 +58,7 @@ public enum ImportSkipReason: Equatable, Sendable, LocalizedError {
 
     public var errorDescription: String? {
         switch self {
+        case .backup(let error): error.errorDescription
         case .unreadableImage: "The file couldn’t be read as an image."
         case .noQRCode: "No readable QR code was found."
         case .unsupportedPayload: "The QR code isn’t an otpauth:// link."
@@ -103,15 +108,14 @@ extension Vault {
     /// Import only ever appends: it never replaces, merges or removes an existing Account.
     @discardableResult
     public mutating func importAccounts(from inputs: [ImportInput], at date: Date) throws -> ImportSummary {
-        var drafts: [AccountDraft] = []
+        var added: [Account] = []
         var skipped: [ImportSkippedEntry] = []
         for input in inputs {
             let result = ImportPayload.read(input)
-            drafts += result.drafts
+            added += result.drafts.map { Account(draft: $0, addedAt: date) } + result.restored
             skipped += result.skipped
         }
 
-        let added = drafts.map { Account(draft: $0, addedAt: date) }
         if !added.isEmpty { try commit(accounts + added) }
 
         let duplicates = duplicateIDs
@@ -128,10 +132,18 @@ enum ImportPayload {
     struct Result {
         var drafts: [AccountDraft] = []
         var skipped: [ImportSkippedEntry] = []
+        /// Accounts restored from a Backup, keeping their fields and added dates (with new IDs).
+        var restored: [Account] = []
     }
 
     static func read(_ input: ImportInput) -> Result {
         switch input.content {
+        case .backup(let data, let password):
+            do {
+                return Result(restored: try Backup.decode(data, password: password).map(\.restoredCopy))
+            } catch {
+                return Result(skipped: [ImportSkippedEntry(source: input.source, reason: .backup(error))])
+            }
         case .failed(let reason):
             return Result(skipped: [ImportSkippedEntry(source: input.source, reason: reason)])
         case .payload(let text):
