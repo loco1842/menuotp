@@ -20,6 +20,9 @@ final class StatusItemController {
 
     var isShown: Bool { popover.isShown }
 
+    /// Bumped every time the popover opens, so the view can reset its filter and focus the field.
+    private(set) var openCount = 0
+
     func install() {
         guard statusItem == nil else { return }
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -36,6 +39,7 @@ final class StatusItemController {
         guard let button = statusItem?.button, !popover.isShown else { return }
         // The app has no Dock icon, so it must activate itself for the popover to take keyboard focus.
         NSApp.activate(ignoringOtherApps: true)
+        openCount += 1
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         popover.contentViewController?.view.window?.makeKey()
     }

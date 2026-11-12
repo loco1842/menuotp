@@ -1,4 +1,5 @@
 import AppKit
+import MenuOTPAdapters
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -10,5 +11,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         statusItem.install()
+        GlobalHotkey.onOpenPopover { [weak self] in self?.statusItem.show() }
     }
 }

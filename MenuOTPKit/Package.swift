@@ -8,11 +8,21 @@ let package = Package(
         .library(name: "MenuOTPCore", targets: ["MenuOTPCore"]),
         .library(name: "MenuOTPAdapters", targets: ["MenuOTPAdapters"]),
     ],
+    dependencies: [
+        // The app's only third-party dependency: the configurable global hotkey.
+        .package(url: "https://github.com/sindresorhus/KeyboardShortcuts", from: "3.1.0"),
+    ],
     targets: [
         // All domain logic. Foundation + CryptoKit only; never reads the clock.
         .target(name: "MenuOTPCore"),
-        // Platform adapters (Keychain VaultStore; later QR decoder, hotkey).
-        .target(name: "MenuOTPAdapters", dependencies: ["MenuOTPCore"]),
+        // Platform adapters (Keychain VaultStore, global hotkey; later QR decoder).
+        .target(
+            name: "MenuOTPAdapters",
+            dependencies: [
+                "MenuOTPCore",
+                .product(name: "KeyboardShortcuts", package: "KeyboardShortcuts"),
+            ]
+        ),
         .testTarget(name: "MenuOTPCoreTests", dependencies: ["MenuOTPCore"]),
     ]
 )
