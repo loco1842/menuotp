@@ -31,19 +31,6 @@ extension AccountFormRequest {
             notice: notice
         )
     }
-
-    /// Paste URI: the form pre-filled from the clipboard's otpauth:// URI, or empty with the reason.
-    init(pasting clipboardText: String?) {
-        do {
-            self.init(draft: try OTPAuthURI.parse(clipboardText ?? ""))
-        } catch .empty {
-            self.init(notice: "The clipboard is empty. Copy an otpauth:// link first, or enter the Account below.")
-        } catch {
-            self.init(notice: "The clipboard doesn’t hold a usable otpauth:// link. "
-                + (error.errorDescription ?? "")
-                + " Enter the Account below instead.")
-        }
-    }
 }
 
 /// The Add/review sheet: Display Name, Issuer, Label, Link, Secret (masked, live Base32 validation),

@@ -29,9 +29,4 @@ enum Clipboard {
     static func clearIfStillOurs() {
         clearer.clearNowIfStillOurs()
     }
-
-    /// The clipboard's text, if it holds any (read by Paste URI).
-    static func string() -> String? {
-        NSPasteboard.general.string(forType: .string)
-    }
 }

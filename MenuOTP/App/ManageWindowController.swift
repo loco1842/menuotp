@@ -11,6 +11,8 @@ enum ManageTab: Hashable {
 @Observable
 final class ManageNavigation {
     var tab: ManageTab = .accounts
+    /// An Add action requested from outside the window (the popover's + menu); run once, then cleared.
+    var pendingAdd: AddAction?
 }
 
 /// Owns the Manage window, created on first use and reused afterwards.
@@ -34,6 +36,17 @@ final class ManageWindowController {
     /// Shows the window on `tab`, or on whichever tab it was left on.
     func show(tab: ManageTab? = nil) {
         if let tab { navigation.tab = tab }
+        showWindow()
+    }
+
+    /// Shows the Accounts tab and starts an Add action there.
+    func show(adding action: AddAction) {
+        navigation.tab = .accounts
+        showWindow()
+        navigation.pendingAdd = action
+    }
+
+    private func showWindow() {
         let window = window ?? makeWindow()
         self.window = window
         NSApp.activate(ignoringOtherApps: true)

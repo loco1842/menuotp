@@ -9,11 +9,11 @@ import SwiftUI
 @Observable
 final class StatusItemController {
     @ObservationIgnored private let model: AppModel
-    @ObservationIgnored private let onOpenManage: () -> Void
+    @ObservationIgnored private let onOpenManage: (AddAction?) -> Void
     @ObservationIgnored private var statusItem: NSStatusItem?
     @ObservationIgnored private lazy var popover: NSPopover = makePopover()
 
-    init(model: AppModel, onOpenManage: @escaping () -> Void) {
+    init(model: AppModel, onOpenManage: @escaping (AddAction?) -> Void) {
         self.model = model
         self.onOpenManage = onOpenManage
     }
@@ -65,7 +65,13 @@ final class StatusItemController {
     /// Closes the popover and brings up the Manage window.
     func openManage() {
         close()
-        onOpenManage()
+        onOpenManage(nil)
+    }
+
+    /// Closes the popover and starts adding an Account in the Manage window.
+    func add(_ action: AddAction) {
+        close()
+        onOpenManage(action)
     }
 
     @objc private func statusItemClicked() {

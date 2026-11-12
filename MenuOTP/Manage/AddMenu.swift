@@ -4,31 +4,63 @@ import MenuOTPCore
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// The Manage window’s Add menu: Paste URI, Enter manually, Scan from screen and Import from files….
-struct AddMenu: View {
-    @Binding var sheet: ManageSheet?
-    @Environment(AppModel.self) private var model
-    @Environment(ScreenScanner.self) private var screenScanner
+/// The ways to add an Account, offered from the Manage toolbar and from the popover's + menu.
+enum AddAction: Hashable, CaseIterable {
+    case pasteURI, enterManually, scanFromScreen, importFromFiles
+
+    var title: String {
+        switch self {
+        case .pasteURI: "Paste URI…"
+        case .enterManually: "Enter manually…"
+        case .scanFromScreen: "Scan from screen"
+        case .importFromFiles: "Import from files…"
+        }
+    }
+}
+
+/// The Add menu: Paste URI, Enter manually, Scan from screen and Import from files….
+struct AddMenu<MenuLabel: View>: View {
+    let onSelect: (AddAction) -> Void
+    @ViewBuilder var label: () -> MenuLabel
 
     var body: some View {
         Menu {
-            Button("Paste URI") {
-                sheet = .accountForm(AccountFormRequest(pasting: Clipboard.string()))
-            }
-            Button("Enter manually") {
-                sheet = .accountForm(AccountFormRequest())
-            }
-            Button("Scan from screen") {
-                Task { if let request = await screenScanner.scan() { sheet = .accountForm(request) } }
-            }
+            Button(AddAction.pasteURI.title) { onSelect(.pasteURI) }
+            Button(AddAction.enterManually.title) { onSelect(.enterManually) }
+            Button(AddAction.scanFromScreen.title) { onSelect(.scanFromScreen) }
             Divider()
-            Button("Import from files…") {
-                Task { await importFromFiles() }
-            }
+            Button(AddAction.importFromFiles.title) { onSelect(.importFromFiles) }
         } label: {
-            Label("Add", systemImage: "plus")
+            label()
         }
         .help("Add an Account")
+    }
+}
+
+extension AddMenu where MenuLabel == Label<Text, Image> {
+    init(onSelect: @escaping (AddAction) -> Void) {
+        self.init(onSelect: onSelect) { Label("Add", systemImage: "plus") }
+    }
+}
+
+/// Runs an Add action inside the Manage window, presenting its sheets there.
+@MainActor
+struct AddFlow {
+    let model: AppModel
+    let screenScanner: ScreenScanner
+    let present: (ManageSheet) -> Void
+
+    func perform(_ action: AddAction) {
+        switch action {
+        case .pasteURI:
+            present(.pasteURI)
+        case .enterManually:
+            present(.accountForm(AccountFormRequest()))
+        case .scanFromScreen:
+            Task { if let request = await screenScanner.scan() { present(.accountForm(request)) } }
+        case .importFromFiles:
+            Task { await importFromFiles() }
+        }
     }
 
     /// Picks one or more images or Backups, decodes the images' QR codes off the main actor, asks
@@ -50,9 +82,9 @@ struct AddMenu: View {
         // Every chosen file yields at least one input, so the summary shows even if all were skipped.
         let inputs = imageInputs + backupInputs
         do {
-            sheet = .importSummary(ImportReport(summary: try model.importAccounts(from: inputs)))
+            present(.importSummary(ImportReport(summary: try model.importAccounts(from: inputs))))
         } catch {
-            sheet = .importSummary(ImportReport(failure: "Couldn’t save the imported Accounts: \(error.localizedDescription) Nothing was added."))
+            present(.importSummary(ImportReport(failure: "Couldn’t save the imported Accounts: \(error.localizedDescription) Nothing was added.")))
         }
     }
 }

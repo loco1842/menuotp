@@ -9,8 +9,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private(set) lazy var manageWindow: ManageWindowController = ManageWindowController(model: model) { [weak self] in
         self?.statusItem.close()
     }
-    private(set) lazy var statusItem: StatusItemController = StatusItemController(model: model) { [weak self] in
-        self?.manageWindow.show()
+    private(set) lazy var statusItem: StatusItemController = StatusItemController(model: model) { [weak self] action in
+        guard let self else { return }
+        if let action { self.manageWindow.show(adding: action) } else { self.manageWindow.show() }
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {

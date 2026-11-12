@@ -3,12 +3,14 @@ import SwiftUI
 
 /// Sheets the Manage window can present. Later tickets add cases (backup, import summary).
 enum ManageSheet: Identifiable {
+    case pasteURI
     case accountForm(AccountFormRequest)
     case importSummary(ImportReport)
     case backup
 
     var id: String {
         switch self {
+        case .pasteURI: "paste-uri"
         case .accountForm(let request): "form-\(request.id)"
         case .importSummary(let report): "import-\(report.id)"
         case .backup: "backup"
@@ -20,6 +22,7 @@ enum ManageSheet: Identifiable {
 struct ManageWindow: View {
     @Environment(AppModel.self) private var model
     @Environment(ManageNavigation.self) private var navigation
+    @Environment(ScreenScanner.self) private var screenScanner
     @State private var sheet: ManageSheet?
     @State private var selection: Account.ID?
 
@@ -34,7 +37,7 @@ struct ManageWindow: View {
         }
         .toolbar {
             ToolbarItemGroup {
-                AddMenu(sheet: $sheet)
+                AddMenu(onSelect: addFlow.perform)
                 Button {
                     sheet = .backup
                 } label: {
@@ -46,6 +49,8 @@ struct ManageWindow: View {
         }
         .sheet(item: $sheet) { sheet in
             switch sheet {
+            case .pasteURI:
+                PasteURISheet { draft in self.sheet = .accountForm(AccountFormRequest(draft: draft)) }
             case .accountForm(let request):
                 AccountFormSheet(request: request) { added in selection = added.id }
                     .environment(model)
@@ -57,6 +62,16 @@ struct ManageWindow: View {
             }
         }
         .frame(minWidth: 720, minHeight: 480)
+        // An Add action chosen from the popover's + menu.
+        .onChange(of: navigation.pendingAdd, initial: true) { _, action in
+            guard let action else { return }
+            navigation.pendingAdd = nil
+            addFlow.perform(action)
+        }
+    }
+
+    private var addFlow: AddFlow {
+        AddFlow(model: model, screenScanner: screenScanner) { sheet = $0 }
     }
 }
 
