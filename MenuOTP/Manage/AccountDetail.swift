@@ -1,7 +1,8 @@
 import MenuOTPCore
 import SwiftUI
 
-/// The selected Account's edit form. Display Name, Issuer, Label and Link are saved as they change;
+/// The selected Account's edit form. Display Name, Issuer, Label and Link are saved shortly after typing
+/// pauses (and straight away when the form goes away, e.g. on selection change);
 /// the Secret is masked and, like the parameters and added date, read-only.
 struct AccountDetail: View {
     let account: Account
@@ -23,6 +24,10 @@ private struct AccountEditForm: View {
     @State private var link: String
     @State private var confirmsDelete = false
     @State private var saveError: String?
+    /// The debounced save waiting for typing to pause; flushed when the form disappears.
+    @State private var pendingSave: Task<Void, Never>?
+
+    private static let saveDelay = Duration.milliseconds(500)
 
     init(account: Account) {
         self.account = account
@@ -68,10 +73,11 @@ private struct AccountEditForm: View {
             }
         }
         .formStyle(.grouped)
-        .onChange(of: displayName) { save() }
-        .onChange(of: issuer) { save() }
-        .onChange(of: label) { save() }
-        .onChange(of: link) { save() }
+        .onChange(of: displayName) { scheduleSave() }
+        .onChange(of: issuer) { scheduleSave() }
+        .onChange(of: label) { scheduleSave() }
+        .onChange(of: link) { scheduleSave() }
+        .onDisappear(perform: flushPendingSave)
         .confirmationDialog(
             "Delete “\(account.mainLine)”?",
             isPresented: $confirmsDelete,
@@ -84,7 +90,26 @@ private struct AccountEditForm: View {
         }
     }
 
-    /// Saves the edited fields straight away. While the Link is invalid, the stored Link is kept.
+    /// Saves once typing pauses, so each keystroke doesn't rewrite the Vault in the Keychain.
+    private func scheduleSave() {
+        pendingSave?.cancel()
+        pendingSave = Task {
+            try? await Task.sleep(for: Self.saveDelay)
+            guard !Task.isCancelled else { return }
+            pendingSave = nil
+            save()
+        }
+    }
+
+    /// Saves a pending edit now, so nothing typed is lost when the form goes away.
+    private func flushPendingSave() {
+        guard let pendingSave else { return }
+        pendingSave.cancel()
+        self.pendingSave = nil
+        save()
+    }
+
+    /// Saves the edited fields. While the Link is invalid, the stored Link is kept.
     private func save() {
         let metadata = AccountMetadata(
             displayName: displayName,
@@ -101,6 +126,8 @@ private struct AccountEditForm: View {
     }
 
     private func delete() {
+        pendingSave?.cancel()
+        pendingSave = nil
         do {
             try model.delete(account.id)
         } catch {
