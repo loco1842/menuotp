@@ -1,5 +1,7 @@
 import Foundation
 import Testing
+// Deliberate exception to "public interface only": a future-version file can only be made through the
+// internal `encode(_:password:iterations:formatVersion:)`; patching bytes would hard-code the layout.
 @testable import MenuOTPCore
 
 private let monday = Date(timeIntervalSince1970: 1_700_000_000)
