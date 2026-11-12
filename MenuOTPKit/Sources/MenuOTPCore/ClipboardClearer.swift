@@ -16,6 +16,8 @@ public final class ClipboardClearer {
     private let pasteboard: any ClearablePasteboard
     private let delay: @MainActor () -> Duration
     private let schedule: Schedule
+    /// The change count right after our last write: while the pasteboard still has it, it holds our Code.
+    private var copiedChangeCount: Int?
 
     /// - Parameters:
     ///   - delay: read at each copy, so a changed setting applies to the next copy.
@@ -30,10 +32,22 @@ public final class ClipboardClearer {
         pasteboard.write(string)
         // Snapshot after the write: this is the count the clipboard has while it still holds our Code.
         let copied = pasteboard.changeCount
+        copiedChangeCount = copied
         schedule(delay()) { [pasteboard] in
-            if pasteboard.changeCount == copied {
-                pasteboard.clear()
-            }
+            Self.clear(pasteboard, ifStillAt: copied)
+        }
+    }
+
+    /// Clears the clipboard straight away if it still holds the last Code copied, e.g. when the app quits
+    /// before the delay has elapsed. Never wipes content the user copied since.
+    public func clearNowIfStillOurs() {
+        guard let copiedChangeCount else { return }
+        Self.clear(pasteboard, ifStillAt: copiedChangeCount)
+    }
+
+    private static func clear(_ pasteboard: any ClearablePasteboard, ifStillAt copied: Int) {
+        if pasteboard.changeCount == copied {
+            pasteboard.clear()
         }
     }
 }

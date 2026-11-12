@@ -88,4 +88,33 @@ struct ClipboardClearerTests {
 
         #expect(scheduler.delays == [.seconds(30), .seconds(10)])
     }
+    // MARK: - Clearing on Quit
+
+    @Test func clearingNowRemovesTheCodeWhenTheClipboardStillHoldsIt() {
+        let clearer = clearer()
+        clearer.copy("123456")
+
+        clearer.clearNowIfStillOurs()
+
+        #expect(pasteboard.string == nil)
+    }
+
+    @Test func clearingNowLeavesTheClipboardAloneWhenSomethingElseWasCopied() {
+        let clearer = clearer()
+        clearer.copy("123456")
+        pasteboard.write("my own text")
+
+        clearer.clearNowIfStillOurs()
+
+        #expect(pasteboard.string == "my own text")
+    }
+
+    @Test func clearingNowDoesNothingWhenNoCodeWasCopied() {
+        pasteboard.write("my own text")
+        let clearer = clearer()
+
+        clearer.clearNowIfStillOurs()
+
+        #expect(pasteboard.string == "my own text")
+    }
 }
