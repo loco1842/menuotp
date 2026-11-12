@@ -1,13 +1,28 @@
 import AppKit
+import MenuOTPAdapters
 import MenuOTPCore
 
-/// Writes Codes to the general pasteboard. (Clearing after a delay arrives with Settings, ticket 09.)
+/// Writes Codes to the general pasteboard and clears them again after the configured delay,
+/// unless something else was copied since (see `ClipboardClearer`).
 @MainActor
 enum Clipboard {
+    private static let clearer = makeClearer()
+
+    private static func makeClearer() -> ClipboardClearer {
+        ClipboardClearer(
+            pasteboard: SystemPasteboard(),
+            delay: { .seconds(Preferences().clipboardClearSeconds) },
+            schedule: { delay, action in
+                Task { @MainActor in
+                    try? await Task.sleep(for: delay)
+                    action()
+                }
+            }
+        )
+    }
+
     static func copy(_ code: Code) {
-        let pasteboard = NSPasteboard.general
-        pasteboard.clearContents()
-        pasteboard.setString(code.value, forType: .string)
+        clearer.copy(code.value)
     }
 
     /// The clipboard's text, if it holds any (read by Paste URI).
