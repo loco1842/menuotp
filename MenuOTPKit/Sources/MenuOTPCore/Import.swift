@@ -39,8 +39,18 @@ public enum ImportSkipReason: Equatable, Sendable, LocalizedError {
     case unsupportedPayload
     /// The payload is an `otpauth://` URI that can't become an Account (HOTP, invalid Secret, …).
     case invalidURI(OTPAuthURIError)
-    // Ticket 06: `case hotpAccount` for HOTP entries of an `otpauth-migration://` export,
-    // reported by Issuer and Label through `ImportSkippedEntry.description`.
+    // Google Authenticator exports (`otpauth-migration://`): entries are reported by Issuer and
+    // Label through `ImportSkippedEntry.entry`.
+    /// A Google Authenticator export that can't be decoded; none of its entries were added.
+    case malformedMigration
+    /// An HOTP (counter-based) entry of a Google Authenticator export.
+    case hotpAccount
+    /// An entry of a Google Authenticator export that is neither TOTP nor HOTP.
+    case unknownOTPType
+    /// An entry of a Google Authenticator export with an algorithm or digit count MenuOTP can't use.
+    case unsupportedMigrationParameters
+    /// An entry of a Google Authenticator export without a Secret.
+    case emptySecret
 
     public var errorDescription: String? {
         switch self {
@@ -48,6 +58,11 @@ public enum ImportSkipReason: Equatable, Sendable, LocalizedError {
         case .noQRCode: "No readable QR code was found."
         case .unsupportedPayload: "The QR code isn’t an otpauth:// link."
         case .invalidURI(let error): error.errorDescription
+        case .malformedMigration: "The Google Authenticator export couldn’t be read."
+        case .hotpAccount: "HOTP (counter-based) Accounts aren’t supported."
+        case .unknownOTPType: "This entry isn’t a TOTP Account."
+        case .unsupportedMigrationParameters: "This entry uses an algorithm or digit count that isn’t supported."
+        case .emptySecret: "This entry has no Secret."
         }
     }
 }
@@ -127,7 +142,8 @@ enum ImportPayload {
                 } catch {
                     return Result(skipped: [ImportSkippedEntry(source: input.source, reason: .invalidURI(error))])
                 }
-            // Ticket 06: `case .migration:` parses the export into many drafts and skipped HOTP entries.
+            case .migration:
+                return GoogleAuthenticatorMigration.read(text, source: input.source)
             case .unsupported:
                 return Result(skipped: [ImportSkippedEntry(source: input.source, reason: .unsupportedPayload)])
             }
@@ -137,13 +153,16 @@ enum ImportPayload {
     /// What kind of payload a string is, by its scheme.
     enum Kind {
         case otpauth
-        // Ticket 06: `case migration` for `otpauth-migration://`.
+        /// A Google Authenticator export, `otpauth-migration://`.
+        case migration
         case unsupported
 
         init(_ text: String) {
             let scheme = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
             if scheme.hasPrefix("otpauth://") {
                 self = .otpauth
+            } else if scheme.hasPrefix("otpauth-migration://") {
+                self = .migration
             } else {
                 self = .unsupported
             }
