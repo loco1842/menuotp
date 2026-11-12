@@ -41,7 +41,7 @@ public struct Vault: Sendable {
         return account
     }
 
-    private mutating func commit(_ updated: [Account]) throws {
+    mutating func commit(_ updated: [Account]) throws {
         try store.save(try VaultFormat.encode(updated))
         accounts = updated
     }

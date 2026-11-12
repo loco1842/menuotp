@@ -34,4 +34,28 @@ final class AppModel {
         accounts = vault.accounts
         return account
     }
+
+    // MARK: - Edit, delete, reorder, Duplicates (ticket 04)
+
+    /// Accounts whose Secret matches another Account's Secret.
+    var duplicateIDs: Set<Account.ID> { vault?.duplicateIDs ?? [] }
+
+    func editMetadata(of id: Account.ID, to metadata: AccountMetadata) throws {
+        try mutateVault { try $0.editMetadata(of: id, to: metadata) }
+    }
+
+    func delete(_ id: Account.ID) throws {
+        try mutateVault { try $0.delete(id) }
+    }
+
+    func move(fromOffsets offsets: IndexSet, toOffset destination: Int) throws {
+        try mutateVault { try $0.move(fromOffsets: offsets, toOffset: destination) }
+    }
+
+    private func mutateVault(_ change: (inout Vault) throws -> Void) throws {
+        guard var vault else { throw VaultUnavailable() }
+        try change(&vault)
+        self.vault = vault
+        accounts = vault.accounts
+    }
 }
