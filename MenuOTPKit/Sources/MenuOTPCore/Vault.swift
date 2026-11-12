@@ -26,7 +26,20 @@ public struct Vault: Sendable {
     /// Appends a new Account made from `draft`, added at `date`.
     @discardableResult
     public mutating func add(_ draft: AccountDraft, at date: Date) throws -> Account {
-        let account = Account(
+        let account = Account(draft: draft, addedAt: date)
+        try commit(accounts + [account])
+        return account
+    }
+
+    mutating func commit(_ updated: [Account]) throws {
+        try store.save(try VaultFormat.encode(updated))
+        accounts = updated
+    }
+}
+
+extension Account {
+    init(draft: AccountDraft, addedAt date: Date) {
+        self.init(
             issuer: draft.issuer,
             label: draft.label,
             displayName: draft.displayName,
@@ -37,13 +50,6 @@ public struct Vault: Sendable {
             period: draft.period,
             addedAt: date
         )
-        try commit(accounts + [account])
-        return account
-    }
-
-    mutating func commit(_ updated: [Account]) throws {
-        try store.save(try VaultFormat.encode(updated))
-        accounts = updated
     }
 }
 

@@ -52,6 +52,15 @@ final class AppModel {
         try mutateVault { try $0.move(fromOffsets: offsets, toOffset: destination) }
     }
 
+    // MARK: - Import (ticket 05)
+
+    /// Appends every Account found in `inputs` and returns the import summary.
+    func importAccounts(from inputs: [ImportInput]) throws -> ImportSummary {
+        var summary: ImportSummary?
+        try mutateVault { summary = try $0.importAccounts(from: inputs, at: .now) }
+        return summary!
+    }
+
     private func mutateVault(_ change: (inout Vault) throws -> Void) throws {
         guard var vault else { throw VaultUnavailable() }
         try change(&vault)

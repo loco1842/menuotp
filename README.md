@@ -6,8 +6,9 @@ A personal macOS menubar TOTP app (macOS 14+). See `GLOSSARY.md` for vocabulary 
 
 - `MenuOTPKit/`: local Swift package
   - `MenuOTPCore`: all domain logic (Account, Code generation, Vault, VaultStore). Foundation + CryptoKit only. This is the test seam.
-  - `MenuOTPAdapters`: platform adapters (Keychain VaultStore).
+  - `MenuOTPAdapters`: platform adapters (Keychain VaultStore, global hotkey, Vision QR decoder).
   - `Tests/MenuOTPCoreTests`: Swift Testing, in-memory VaultStore, explicit dates.
+  - `Tests/MenuOTPAdaptersTests`: the QR decoder against a committed fixture PNG (`Fixtures/otpauth-qr.png`, made once with CoreImage).
 - `MenuOTP/`: the app's sources. The folder is a synchronized group, so adding files never edits the `.pbxproj`.
 - `MenuOTP.xcodeproj`: the app target (`dev.loco.menuotp`, `LSUIElement`). The shared scheme is `MenuOTP`.
 
