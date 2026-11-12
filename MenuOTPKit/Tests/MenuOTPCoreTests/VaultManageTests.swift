@@ -92,13 +92,10 @@ struct VaultManageTests {
         let sameIdentityOtherSecret = try vault.add(draft("GitHub", label: "alice", secret: "GEZDGNBVGY3TQOJQ"), at: monday)
         let sameSecretOtherSpelling = try vault.add(draft("Work", label: "bob", secret: "jbsw y3dp ehpk 3pxp"), at: monday)
 
-        #expect(vault.isDuplicate(github.id))
-        #expect(vault.isDuplicate(sameSecretOtherSpelling.id))
-        #expect(!vault.isDuplicate(sameIdentityOtherSecret.id))
         #expect(vault.duplicateIDs == [github.id, sameSecretOtherSpelling.id])
+        #expect(!vault.duplicateIDs.contains(sameIdentityOtherSecret.id))
 
         try vault.delete(sameSecretOtherSpelling.id)
-        #expect(!vault.isDuplicate(github.id))
         #expect(vault.duplicateIDs.isEmpty)
     }
 }

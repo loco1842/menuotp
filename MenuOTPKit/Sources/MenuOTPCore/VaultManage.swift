@@ -56,8 +56,4 @@ extension Vault {
         let counts = Dictionary(accounts.map { ($0.secret, 1) }, uniquingKeysWith: +)
         return Set(accounts.filter { counts[$0.secret, default: 0] > 1 }.map(\.id))
     }
-
-    public func isDuplicate(_ id: Account.ID) -> Bool {
-        duplicateIDs.contains(id)
-    }
 }

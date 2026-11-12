@@ -83,13 +83,8 @@ enum GoogleAuthenticatorMigration {
                 issuer = String(name[..<colon])
                 label = String(name[name.index(after: colon)...])
             }
-            if let field = Self.nonEmpty(self.issuer) { issuer = field }
-            return (issuer.flatMap(Self.nonEmpty), Self.nonEmpty(label))
-        }
-
-        private static func nonEmpty(_ text: String) -> String? {
-            let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-            return trimmed.isEmpty ? nil : trimmed
+            if let field = self.issuer.nonEmpty { issuer = field }
+            return (issuer.nonEmpty, label.nonEmpty)
         }
 
         /// How the summary names a skipped item: "Issuer (Label)", or whichever of the two exists.

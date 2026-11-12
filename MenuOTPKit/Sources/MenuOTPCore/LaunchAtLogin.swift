@@ -23,9 +23,8 @@ public struct LaunchAtLogin {
     /// Registers the app the first time it launches. Remembered even if registering fails,
     /// so a failure isn't retried (and surfaced) on every launch.
     public func applyDefaultOnFirstLaunch() throws {
-        let key = Preferences.Key.didApplyLaunchAtLoginDefault
-        guard !preferences.defaults.bool(forKey: key) else { return }
-        preferences.defaults.set(true, forKey: key)
+        guard !preferences.didApplyLaunchAtLoginDefault else { return }
+        preferences.didApplyLaunchAtLoginDefault = true
         try service.register()
     }
 

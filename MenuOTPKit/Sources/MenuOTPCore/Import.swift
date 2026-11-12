@@ -144,6 +144,11 @@ enum ImportPayload {
         var skipped: [ImportSkip] = []
         /// Accounts brought in from a Backup, keeping their fields and added dates (with new IDs).
         var imported: [Account] = []
+
+        /// The whole input skipped for `reason`.
+        static func skipped(_ input: ImportInput, _ reason: ImportSkipReason) -> Result {
+            Result(skipped: [ImportSkip(source: input.source, reason: reason)])
+        }
     }
 
     static func read(_ input: ImportInput) -> Result {
@@ -152,24 +157,24 @@ enum ImportPayload {
             do {
                 return backupResult(try Backup.decode(data, password: password), source: input.source)
             } catch {
-                return Result(skipped: [ImportSkip(source: input.source, reason: .backup(error))])
+                return .skipped(input, .backup(error))
             }
         case .backupAccounts(let accounts):
             return backupResult(accounts, source: input.source)
         case .failed(let reason):
-            return Result(skipped: [ImportSkip(source: input.source, reason: reason)])
+            return .skipped(input, reason)
         case .payload(let text):
             switch Kind(text) {
             case .otpauth:
                 do {
                     return Result(drafts: [try OTPAuthURI.parse(text)])
                 } catch {
-                    return Result(skipped: [ImportSkip(source: input.source, reason: .invalidURI(error))])
+                    return .skipped(input, .invalidURI(error))
                 }
             case .migration:
                 return GoogleAuthenticatorMigration.read(text, source: input.source)
             case .unsupported:
-                return Result(skipped: [ImportSkip(source: input.source, reason: .unsupportedPayload)])
+                return .skipped(input, .unsupportedPayload)
             }
         }
     }

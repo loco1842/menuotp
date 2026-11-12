@@ -12,7 +12,7 @@ public final class Preferences {
     public static let clipboardClearRange = 5...120
     public static let defaultClipboardClearSeconds = 30
 
-    let defaults: UserDefaults
+    private let defaults: UserDefaults
 
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -25,6 +25,12 @@ public final class Preferences {
             return Self.clamped(defaults.integer(forKey: Key.clipboardClearSeconds))
         }
         set { defaults.set(Self.clamped(newValue), forKey: Key.clipboardClearSeconds) }
+    }
+
+    /// Whether launch at login's on-by-default has been applied (on first launch).
+    public var didApplyLaunchAtLoginDefault: Bool {
+        get { defaults.bool(forKey: Key.didApplyLaunchAtLoginDefault) }
+        set { defaults.set(newValue, forKey: Key.didApplyLaunchAtLoginDefault) }
     }
 
     private static func clamped(_ seconds: Int) -> Int {

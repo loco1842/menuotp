@@ -32,17 +32,7 @@ private struct AccountEditForm: View {
         _link = State(initialValue: account.link?.absoluteString ?? "")
     }
 
-    private var linkText: String { link.trimmingCharacters(in: .whitespacesAndNewlines) }
-
-    private var linkURL: URL? {
-        guard !linkText.isEmpty else { return nil }
-        if let url = URL(string: linkText), url.scheme != nil { return url }
-        return URL(string: "https://" + linkText)
-    }
-
-    private var linkProblem: String? {
-        !linkText.isEmpty && linkURL == nil ? "This doesn’t look like a web address." : nil
-    }
+    private var linkProblem: String? { LinkText(link).problem }
 
     var body: some View {
         Form {
@@ -100,7 +90,7 @@ private struct AccountEditForm: View {
             displayName: displayName,
             issuer: issuer,
             label: label,
-            link: linkProblem == nil ? linkURL : account.link
+            link: linkProblem == nil ? LinkText(link).url : account.link
         )
         do {
             try model.editMetadata(of: account.id, to: metadata)

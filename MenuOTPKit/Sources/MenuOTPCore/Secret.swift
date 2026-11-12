@@ -21,7 +21,7 @@ public struct Secret: Hashable, Sendable, Codable, CustomStringConvertible {
         var buffer: UInt32 = 0
         var bitCount = 0
         for character in cleaned {
-            guard let value = Self.alphabet[character] else { throw .invalidCharacter(character) }
+            guard let value = Self.values[character] else { throw .invalidCharacter(character) }
             buffer = (buffer << 5) | UInt32(value)
             bitCount += 5
             if bitCount >= 8 {
@@ -38,7 +38,6 @@ public struct Secret: Hashable, Sendable, Codable, CustomStringConvertible {
 
     /// The Secret as unpadded uppercase Base32, e.g. to pre-fill the review form.
     public var base32: String {
-        let alphabet = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZ234567")
         var output = ""
         var buffer: UInt32 = 0
         var bitCount = 0
@@ -47,22 +46,21 @@ public struct Secret: Hashable, Sendable, Codable, CustomStringConvertible {
             bitCount += 8
             while bitCount >= 5 {
                 bitCount -= 5
-                output.append(alphabet[Int((buffer >> UInt32(bitCount)) & 0x1F)])
+                output.append(Self.alphabet[Int((buffer >> UInt32(bitCount)) & 0x1F)])
             }
         }
         if bitCount > 0 {
-            output.append(alphabet[Int((buffer << UInt32(5 - bitCount)) & 0x1F)])
+            output.append(Self.alphabet[Int((buffer << UInt32(5 - bitCount)) & 0x1F)])
         }
         return output
     }
 
-    private static let alphabet: [Character: UInt8] = {
-        var map: [Character: UInt8] = [:]
-        for (index, character) in "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".enumerated() {
-            map[character] = UInt8(index)
-        }
-        return map
-    }()
+    /// The RFC 4648 Base32 alphabet; a character's index is its 5-bit value.
+    private static let alphabet = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZ234567")
+
+    private static let values: [Character: UInt8] = Dictionary(
+        uniqueKeysWithValues: alphabet.enumerated().map { ($0.element, UInt8($0.offset)) }
+    )
 }
 
 public enum SecretError: Error, Equatable, Sendable, LocalizedError {
