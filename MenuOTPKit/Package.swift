@@ -15,7 +15,7 @@ let package = Package(
     targets: [
         // All domain logic. Foundation + CryptoKit only; never reads the clock.
         .target(name: "MenuOTPCore"),
-        // Platform adapters (Keychain VaultStore, global hotkey; later QR decoder).
+        // Platform adapters (Keychain VaultStore, global hotkey, QR decoder).
         .target(
             name: "MenuOTPAdapters",
             dependencies: [
@@ -24,5 +24,11 @@ let package = Package(
             ]
         ),
         .testTarget(name: "MenuOTPCoreTests", dependencies: ["MenuOTPCore"]),
+        // The one adapter test: the QR decoder against a committed fixture image.
+        .testTarget(
+            name: "MenuOTPAdaptersTests",
+            dependencies: ["MenuOTPAdapters"],
+            resources: [.copy("Fixtures")]
+        ),
     ]
 )

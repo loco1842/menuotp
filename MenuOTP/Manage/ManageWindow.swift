@@ -4,10 +4,12 @@ import SwiftUI
 /// Sheets the Manage window can present. Later tickets add cases (backup, import summary).
 enum ManageSheet: Identifiable {
     case accountForm(AccountFormRequest)
+    case importSummary(ImportReport)
 
     var id: String {
         switch self {
         case .accountForm(let request): "form-\(request.id)"
+        case .importSummary(let report): "import-\(report.id)"
         }
     }
 }
@@ -38,6 +40,8 @@ struct ManageWindow: View {
             case .accountForm(let request):
                 AccountFormSheet(request: request) { added in selection = added.id }
                     .environment(model)
+            case .importSummary(let report):
+                ImportSummarySheet(report: report)
             }
         }
         .frame(minWidth: 720, minHeight: 480)
