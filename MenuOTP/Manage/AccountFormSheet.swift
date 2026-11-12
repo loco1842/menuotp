@@ -93,7 +93,7 @@ struct AccountFormSheet: View {
                     if let secretProblem {
                         Text(secretProblem).font(.caption).foregroundStyle(.red)
                     }
-                    DisclosureGroup("Advanced", isExpanded: $showsAdvanced) {
+                    DisclosureGroup(isExpanded: $showsAdvanced) {
                         Picker("Algorithm", selection: $form.algorithm) {
                             ForEach(Algorithm.allCases, id: \.self) { Text($0.displayName).tag($0) }
                         }
@@ -110,6 +110,14 @@ struct AccountFormSheet: View {
                             }
                         }
                         .pickerStyle(.segmented)
+                    } label: {
+                        // The whole label toggles the section, not just the chevron.
+                        Text("Advanced")
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
+                            .onTapGesture {
+                                withAnimation { showsAdvanced.toggle() }
+                            }
                     }
                 }
                 if let saveError {
