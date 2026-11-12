@@ -10,6 +10,8 @@ struct PopoverView: View {
     @State private var query = ""
     @State private var selectedID: Account.ID?
     @FocusState private var isFilterFocused: Bool
+    /// The row a click just copied from, shown as "Copied" for a moment; the token tells overlapping copies apart.
+    @State private var copied: (accountID: Account.ID, token: UUID)?
 
     /// The Accounts the filter lets through, in Vault order.
     private var visible: [Account] { model.accounts.matching(query) }
@@ -32,11 +34,13 @@ struct PopoverView: View {
             }
         }
         .frame(width: Self.size.width, height: Self.size.height)
+        .animation(.easeOut(duration: 0.15), value: copied?.token)
         // Esc closes even when the filter field isn't focused.
         .onExitCommand { popover.close() }
         // Every time the popover opens: start from a clear filter with the field focused.
         .task(id: popover.openCount) {
             query = ""
+            copied = nil
             selectedID = visible.first?.id
             // Drop and re-take focus: setting a FocusState to the value it already holds does nothing,
             // and the field may still think it's focused from the last time the popover was open.
@@ -68,7 +72,8 @@ struct PopoverView: View {
                                 account: account,
                                 code: account.code(at: now),
                                 isSelected: account.id == selectedID,
-                                onCopy: { copy(account) },
+                                isCopied: account.id == copied?.accountID,
+                                onCopy: { copyKeepingPopoverOpen(account) },
                                 onOpenLink: { popover.close() }
                             )
                             .id(account.id)
@@ -88,16 +93,28 @@ struct PopoverView: View {
         selectedID = visible.map(\.id).selection(movingFrom: selectedID, by: offset)
     }
 
+    /// Return copies and closes, so focus goes straight back to the app the Code is pasted into.
     private func copySelected() {
         guard let account = visible.first(where: { $0.id == selectedID }) ?? visible.first else { return }
         copy(account)
+        popover.closeAfterCopy()
+    }
+
+    /// A click copies and keeps the popover open, marking the row "Copied" for a moment.
+    private func copyKeepingPopoverOpen(_ account: Account) {
+        copy(account)
+        let token = UUID()
+        copied = (account.id, token)
+        Task {
+            try? await Task.sleep(for: .milliseconds(1500))
+            if copied?.token == token { copied = nil }
+        }
     }
 
     private func copy(_ account: Account) {
         selectedID = account.id
         // Generate at the moment of the copy, not the last tick.
         Clipboard.copy(account.code(at: .now))
-        popover.close()
     }
 }
 

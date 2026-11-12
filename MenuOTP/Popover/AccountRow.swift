@@ -7,6 +7,8 @@ struct AccountRow: View {
     let account: Account
     let code: Code
     let isSelected: Bool
+    /// True for a moment after this row's Code was copied by a click.
+    var isCopied = false
     let onCopy: () -> Void
     var onOpenLink: () -> Void = {}
 
@@ -26,6 +28,12 @@ struct AccountRow: View {
                 }
             }
             Spacer(minLength: 6)
+            if isCopied {
+                Label("Copied", systemImage: "checkmark")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.green)
+                    .transition(.opacity)
+            }
             if let link = account.link, isHovering || isSelected {
                 LinkButton(url: link, onOpen: onOpenLink)
             }
