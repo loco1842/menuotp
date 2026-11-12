@@ -100,28 +100,32 @@ struct BackupSheet: View {
 }
 
 /// Import from files… with a Backup: asks for each Backup's password, re-asking after a wrong one.
+/// Each Backup is decoded once, off the main actor, while checking its password; Import receives the
+/// decoded Accounts and never derives the key again.
 @MainActor
 enum BackupPasswordPrompt {
-    /// An Import input for each Backup file the user unlocked; a file whose password prompt was
-    /// cancelled, or that can't be read, is reported as skipped.
+    /// One Import input per Backup file: its decoded Accounts, or why it was skipped (unreadable,
+    /// damaged, newer format, or its password prompt cancelled).
     static func inputs(forBackupsAt urls: [URL]) async -> [ImportInput] {
         var inputs: [ImportInput] = []
         for url in urls {
             let source = url.lastPathComponent
             guard let data = try? Data(contentsOf: url) else {
-                inputs.append(ImportInput(source: source, content: .failed(.backup(.corrupt))))
+                inputs.append(ImportInput(source: source, failure: .backup(.corrupt)))
                 continue
             }
-            if let password = await askPassword(for: source, data: data) {
-                inputs.append(ImportInput(source: source, content: .backup(data, password: password)))
+            switch await open(source, data: data) {
+            case .success(let accounts):
+                inputs.append(ImportInput(source: source, content: .backupAccounts(accounts)))
+            case .failure(let reason):
+                inputs.append(ImportInput(source: source, failure: reason))
             }
         }
         return inputs
     }
 
     /// Asks until the password opens the Backup, the file turns out unusable, or the user cancels.
-    /// Returns nil on cancel; an unusable file is returned with its password so Import reports why.
-    private static func askPassword(for source: String, data: Data) async -> String? {
+    private static func open(_ source: String, data: Data) async -> Result<[Account], ImportSkipReason> {
         var message = "Enter the password this Backup was saved with."
         while true {
             let alert = NSAlert()
@@ -132,24 +136,25 @@ enum BackupPasswordPrompt {
             let field = NSSecureTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
             alert.accessoryView = field
             alert.window.initialFirstResponder = field
-            guard alert.runModal() == .alertFirstButtonReturn else { return nil }
+            guard alert.runModal() == .alertFirstButtonReturn else { return .failure(.backupPasswordNotEntered) }
 
             let password = field.stringValue
-            let result = await Task.detached { () -> BackupError? in
+            let result = await Task.detached { () -> Result<[Account], BackupError> in
                 do {
-                    _ = try Backup.decode(data, password: password)
-                    return nil
+                    return .success(try Backup.decode(data, password: password))
                 } catch let error as BackupError {
-                    return error
+                    return .failure(error)
                 } catch {
-                    return .corrupt
+                    return .failure(.corrupt)
                 }
             }.value
             switch result {
-            case .emptyPassword, .wrongPassword:
-                message = (result?.errorDescription ?? "") + " Try again."
-            case .none, .corrupt, .unsupportedVersion:
-                return password
+            case .success(let accounts):
+                return .success(accounts)
+            case .failure(let error) where error == .emptyPassword || error == .wrongPassword:
+                message = (error.errorDescription ?? "") + " Try again."
+            case .failure(let error):
+                return .failure(.backup(error))
             }
         }
     }

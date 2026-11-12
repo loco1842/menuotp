@@ -148,4 +148,39 @@ struct BackupTests {
         #expect(vault.accounts == before)
         #expect(try Vault(store: store).accounts == before)
     }
+    @Test func importingAlreadyDecodedBackupAccountsAppendsThemWithNewIDs() throws {
+        let original = try populatedVault()
+        let file = try Backup.encode(original, password: "correct horse", iterations: fastIterations)
+        let decoded = try Backup.decode(file, password: "correct horse")
+        let store = InMemoryVaultStore()
+        var vault = try Vault(store: store)
+
+        let summary = try vault.importAccounts(
+            from: [ImportInput(source: "vault.menuotpbackup", content: .backupAccounts(decoded))],
+            at: friday
+        )
+
+        #expect(summary.added.count == 2)
+        #expect(summary.skipped.isEmpty)
+        let accounts = try Vault(store: store).accounts
+        #expect(accounts.map(\.issuer) == ["GitHub", "Amazon"])
+        #expect(accounts.map(\.addedAt) == [monday, tuesday])
+        #expect(accounts[0].displayName == "Work GitHub")
+        #expect(accounts[0].secret == original.accounts[0].secret)
+        #expect(Set(accounts.map(\.id)).isDisjoint(with: original.accounts.map(\.id)))
+    }
+    @Test func aBackupWhosePasswordWasNotEnteredIsReportedAsSkipped() throws {
+        let store = InMemoryVaultStore()
+        var vault = try Vault(store: store)
+
+        let summary = try vault.importAccounts(
+            from: [ImportInput(source: "vault.menuotpbackup", failure: .backupPasswordNotEntered)],
+            at: friday
+        )
+
+        #expect(summary.added.isEmpty)
+        #expect(summary.skipped == [ImportSkip(source: "vault.menuotpbackup", reason: .backupPasswordNotEntered)])
+        #expect(ImportSkipReason.backupPasswordNotEntered.errorDescription?.contains("password") == true)
+        #expect(try Vault(store: store).accounts.isEmpty)
+    }
 }

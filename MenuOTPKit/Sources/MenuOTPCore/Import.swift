@@ -15,6 +15,9 @@ public struct ImportInput: Equatable, Sendable {
         /// A Backup file's bytes and the password to open it with; its Accounts are imported
         /// with their Display Names, Links, added dates and order.
         case backup(Data, password: String)
+        /// A Backup's Accounts, already decoded with `Backup.decode` (e.g. while checking the password
+        /// off the main actor), so Import never derives the Backup key again. Imported like `.backup`.
+        case backupAccounts([Account])
     }
 
     public init(source: String, content: Content) {
@@ -35,6 +38,8 @@ public struct ImportInput: Equatable, Sendable {
 public enum ImportSkipReason: Equatable, Sendable, LocalizedError {
     /// A Backup couldn't be opened (wrong password, damaged file, newer format).
     case backup(BackupError)
+    /// The Backup's password prompt was cancelled, so the file wasn't opened.
+    case backupPasswordNotEntered
     /// The file couldn't be read as an image.
     case unreadableImage
     /// The image holds no readable QR code.
@@ -59,6 +64,7 @@ public enum ImportSkipReason: Equatable, Sendable, LocalizedError {
     public var errorDescription: String? {
         switch self {
         case .backup(let error): error.errorDescription
+        case .backupPasswordNotEntered: "The Backup’s password wasn’t entered."
         case .unreadableImage: "The file couldn’t be read as an image."
         case .noQRCode: "No readable QR code was found."
         case .unsupportedPayload: "The QR code isn’t an otpauth:// link."
@@ -144,6 +150,8 @@ enum ImportPayload {
             } catch {
                 return Result(skipped: [ImportSkip(source: input.source, reason: .backup(error))])
             }
+        case .backupAccounts(let accounts):
+            return Result(imported: accounts.map(\.importedCopy))
         case .failed(let reason):
             return Result(skipped: [ImportSkip(source: input.source, reason: reason)])
         case .payload(let text):
