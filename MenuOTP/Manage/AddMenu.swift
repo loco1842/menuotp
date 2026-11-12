@@ -4,11 +4,11 @@ import MenuOTPCore
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// The Manage window's Add menu: Paste URI, Enter manually and Import from files…;
-/// Scan from screen is added by ticket 07.
+/// The Manage window’s Add menu: Paste URI, Enter manually, Scan from screen and Import from files….
 struct AddMenu: View {
     @Binding var sheet: ManageSheet?
     @Environment(AppModel.self) private var model
+    @Environment(ScreenScanner.self) private var screenScanner
 
     var body: some View {
         Menu {
@@ -17,6 +17,9 @@ struct AddMenu: View {
             }
             Button("Enter manually") {
                 sheet = .accountForm(AccountFormRequest())
+            }
+            Button("Scan from screen") {
+                Task { if let request = await screenScanner.scan() { sheet = .accountForm(request) } }
             }
             Divider()
             Button("Import from files…") {

@@ -6,9 +6,16 @@ import SwiftUI
 final class ManageWindowController {
     private let model: AppModel
     private var window: NSWindow?
+    private lazy var screenScanner = ScreenScanner(
+        closePopover: closePopover,
+        hideManage: { [weak self] in self?.window?.orderOut(nil) },
+        showManage: { [weak self] in self?.show() }
+    )
+    private let closePopover: () -> Void
 
-    init(model: AppModel) {
+    init(model: AppModel, closePopover: @escaping () -> Void = {}) {
         self.model = model
+        self.closePopover = closePopover
     }
 
     func show() {
@@ -20,7 +27,7 @@ final class ManageWindowController {
 
     private func makeWindow() -> NSWindow {
         let window = NSWindow(contentViewController: NSHostingController(
-            rootView: ManageWindow().environment(model)
+            rootView: ManageWindow().environment(model).environment(screenScanner)
         ))
         window.title = "MenuOTP"
         window.styleMask = [.titled, .closable, .miniaturizable, .resizable]

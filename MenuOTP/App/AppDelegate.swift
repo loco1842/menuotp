@@ -4,8 +4,10 @@ import MenuOTPAdapters
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = AppModel()
-    private(set) lazy var manageWindow = ManageWindowController(model: model)
-    private(set) lazy var statusItem = StatusItemController(model: model) { [weak self] in
+    private(set) lazy var manageWindow: ManageWindowController = ManageWindowController(model: model) { [weak self] in
+        self?.statusItem.close()
+    }
+    private(set) lazy var statusItem: StatusItemController = StatusItemController(model: model) { [weak self] in
         self?.manageWindow.show()
     }
 
