@@ -26,4 +26,9 @@ xcodebuild -project MenuOTP.xcodeproj -scheme MenuOTP -derivedDataPath DerivedDa
 
 ## Running it yourself
 
-Open `MenuOTP.xcodeproj` and pick your Personal Team under target ▸ Signing & Capabilities (`DEVELOPMENT_TEAM` is left empty on purpose). Then Run. Signing is required: the Vault lives in the data protection keychain, which needs the `keychain-access-groups` entitlement in `MenuOTP.entitlements`, so an unsigned build can't load the Vault (ADR-0001).
+Open `MenuOTP.xcodeproj` and pick your Personal Team under target ▸ Signing & Capabilities (`DEVELOPMENT_TEAM` is left empty on purpose). Then Run. Signed (a free Apple ID works), the Vault lives in the data protection keychain via the `keychain-access-groups` entitlement in `MenuOTP.entitlements`. Without an Apple ID, build ad-hoc signed and the Vault falls back to the login keychain (ADR-0001):
+
+```bash
+xcodebuild -project MenuOTP.xcodeproj -scheme MenuOTP -derivedDataPath DerivedData CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= CODE_SIGN_ENTITLEMENTS= build
+open DerivedData/Build/Products/Debug/MenuOTP.app
+```

@@ -48,14 +48,10 @@ public struct KeychainVaultStore: RemovableVaultStore {
         self.location = location
     }
 
-    /// The store the app uses: the data protection keychain, moving a Vault left in the login
-    /// keychain by an earlier build across on first load.
-    public static func app() -> MigratingVaultStore<KeychainVaultStore, KeychainVaultStore> {
-        MigratingVaultStore(
-            current: KeychainVaultStore(location: .dataProtection),
-            legacy: KeychainVaultStore(location: .loginKeychain)
-        )
-    }
+    /// The store the app uses: the data protection keychain when the build is signed with the
+    /// entitlement (moving a Vault left in the login keychain across on first load), otherwise the
+    /// login keychain.
+    public static func app() -> AppVaultStore { AppVaultStore() }
 
     private var baseQuery: [String: Any] {
         var query: [String: Any] = [
@@ -107,6 +103,37 @@ public struct KeychainVaultStore: RemovableVaultStore {
         let status = SecItemDelete(baseQuery as CFDictionary)
         guard status == errSecSuccess || status == errSecItemNotFound else {
             throw KeychainError(status: status)
+        }
+    }
+}
+
+/// The app's Vault store. A build signed with the `keychain-access-groups` entitlement keeps the
+/// Vault in the data protection keychain, moving it out of the login keychain on first load.
+/// An unsigned or ad-hoc-signed build can't reach that keychain (`errSecMissingEntitlement`), so it
+/// keeps the Vault in the login keychain instead, where "this device only" isn't enforced (ADR-0001).
+/// Signing the app later moves that Vault across automatically.
+public struct AppVaultStore: VaultStore {
+    private let signed = MigratingVaultStore(
+        current: KeychainVaultStore(location: .dataProtection),
+        legacy: KeychainVaultStore(location: .loginKeychain)
+    )
+    private let unsigned = KeychainVaultStore(location: .loginKeychain)
+
+    public init() {}
+
+    public func load() throws -> Data? {
+        do {
+            return try signed.load()
+        } catch let error as KeychainVaultStore.KeychainError where error.status == errSecMissingEntitlement {
+            return try unsigned.load()
+        }
+    }
+
+    public func save(_ data: Data) throws {
+        do {
+            try signed.save(data)
+        } catch let error as KeychainVaultStore.KeychainError where error.status == errSecMissingEntitlement {
+            try unsigned.save(data)
         }
     }
 }
