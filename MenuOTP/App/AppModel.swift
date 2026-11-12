@@ -61,6 +61,14 @@ final class AppModel {
         return summary!
     }
 
+    // MARK: - Backup (ticket 08)
+
+    /// The whole Vault encrypted with `password`, made off the main actor. The password is never stored.
+    func backup(password: String) async throws -> Data {
+        guard let vault else { throw VaultUnavailable() }
+        return try await Task.detached { try Backup.encode(vault, password: password) }.value
+    }
+
     private func mutateVault(_ change: (inout Vault) throws -> Void) throws {
         guard var vault else { throw VaultUnavailable() }
         try change(&vault)
