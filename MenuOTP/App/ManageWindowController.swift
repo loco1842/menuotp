@@ -1,9 +1,16 @@
 import AppKit
+import MenuOTPCore
 import Observation
 import SwiftUI
 
 enum ManageTab: Hashable {
     case accounts, settings
+}
+
+/// What the popover asks the Manage window to do when it opens it.
+enum ManageRequest {
+    case add(AddAction)
+    case edit(Account.ID)
 }
 
 /// Which Manage tab is showing, so ⌘, (Settings…) can switch to the Settings tab.
@@ -13,6 +20,8 @@ final class ManageNavigation {
     var tab: ManageTab = .accounts
     /// An Add action requested from outside the window (the popover's + menu); run once, then cleared.
     var pendingAdd: AddAction?
+    /// An Account to select for editing, requested from the popover; applied once, then cleared.
+    var pendingEdit: Account.ID?
 }
 
 /// Owns the Manage window, created on first use and reused afterwards.
@@ -44,6 +53,13 @@ final class ManageWindowController {
         navigation.tab = .accounts
         showWindow()
         navigation.pendingAdd = action
+    }
+
+    /// Shows the Accounts tab with `id` selected, so its edit form is open.
+    func show(editing id: Account.ID) {
+        navigation.tab = .accounts
+        showWindow()
+        navigation.pendingEdit = id
     }
 
     private func showWindow() {

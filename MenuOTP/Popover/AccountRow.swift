@@ -11,6 +11,8 @@ struct AccountRow: View {
     var isCopied = false
     let onCopy: () -> Void
     var onOpenLink: () -> Void = {}
+    var onEdit: () -> Void = {}
+    var onRemove: () -> Void = {}
 
     @State private var isHovering = false
 
@@ -49,6 +51,11 @@ struct AccountRow: View {
         .contentShape(Rectangle())
         .onHover { isHovering = $0 }
         .onTapGesture(perform: onCopy)
+        .contextMenu {
+            Button("Edit…", action: onEdit)
+            Divider()
+            Button("Remove…", role: .destructive, action: onRemove)
+        }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
         .accessibilityHint("Copies the Code")

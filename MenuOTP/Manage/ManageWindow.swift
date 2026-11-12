@@ -63,6 +63,11 @@ struct ManageWindow: View {
         }
         .frame(minWidth: 720, minHeight: 480)
         // An Add action chosen from the popover's + menu.
+        .onChange(of: navigation.pendingEdit, initial: true) { _, id in
+            guard let id else { return }
+            navigation.pendingEdit = nil
+            selection = id
+        }
         .onChange(of: navigation.pendingAdd, initial: true) { _, action in
             guard let action else { return }
             navigation.pendingAdd = nil

@@ -1,4 +1,5 @@
 import AppKit
+import MenuOTPCore
 import Observation
 import SwiftUI
 
@@ -9,11 +10,11 @@ import SwiftUI
 @Observable
 final class StatusItemController {
     @ObservationIgnored private let model: AppModel
-    @ObservationIgnored private let onOpenManage: (AddAction?) -> Void
+    @ObservationIgnored private let onOpenManage: (ManageRequest?) -> Void
     @ObservationIgnored private var statusItem: NSStatusItem?
     @ObservationIgnored private lazy var popover: NSPopover = makePopover()
 
-    init(model: AppModel, onOpenManage: @escaping (AddAction?) -> Void) {
+    init(model: AppModel, onOpenManage: @escaping (ManageRequest?) -> Void) {
         self.model = model
         self.onOpenManage = onOpenManage
     }
@@ -73,7 +74,13 @@ final class StatusItemController {
     /// Closes the popover and starts adding an Account in the Manage window.
     func add(_ action: AddAction) {
         close()
-        onOpenManage(action)
+        onOpenManage(.add(action))
+    }
+
+    /// Closes the popover and opens the Account's edit form in the Manage window.
+    func edit(_ id: Account.ID) {
+        close()
+        onOpenManage(.edit(id))
     }
 
     @objc private func statusItemClicked() {

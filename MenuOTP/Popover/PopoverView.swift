@@ -1,3 +1,4 @@
+import AppKit
 import MenuOTPCore
 import SwiftUI
 
@@ -74,8 +75,11 @@ struct PopoverView: View {
                                 isSelected: account.id == selectedID,
                                 isCopied: account.id == copied?.accountID,
                                 onCopy: { copyKeepingPopoverOpen(account) },
-                                onOpenLink: { popover.close() }
+                                onOpenLink: { popover.close() },
+                                onEdit: { popover.edit(account.id) },
+                                onRemove: { remove(account) }
                             )
+                            .reorderable(account.id, enabled: query.isEmpty, onDrop: reorder)
                             .id(account.id)
                         }
                     }
@@ -86,6 +90,33 @@ struct PopoverView: View {
                     if let id { proxy.scrollTo(id) }
                 }
             }
+        }
+    }
+
+    /// Drops `draggedID` onto `targetID`'s place in the Vault order (only offered while unfiltered).
+    private func reorder(_ draggedID: Account.ID, onto targetID: Account.ID) {
+        let ids = model.accounts.map(\.id)
+        guard draggedID != targetID,
+              let from = ids.firstIndex(of: draggedID),
+              let to = ids.firstIndex(of: targetID) else { return }
+        try? model.move(fromOffsets: IndexSet(integer: from), toOffset: from < to ? to + 1 : to)
+    }
+
+    /// Asks before removing, as in the Manage window: the Account's Codes are lost.
+    private func remove(_ account: Account) {
+        popover.close()
+        let alert = NSAlert()
+        alert.messageText = "Remove “\(account.mainLine)”?"
+        alert.informativeText = "You will lose access to its Codes unless you have another copy."
+        alert.alertStyle = .warning
+        alert.addButton(withTitle: "Remove").hasDestructiveAction = true
+        alert.addButton(withTitle: "Cancel")
+        NSApp.activate(ignoringOtherApps: true)
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        do {
+            try model.delete(account.id)
+        } catch {
+            NSAlert(error: error).runModal()
         }
     }
 
@@ -115,6 +146,39 @@ struct PopoverView: View {
         selectedID = account.id
         // Generate at the moment of the copy, not the last tick.
         Clipboard.copy(account.code(at: .now))
+    }
+}
+
+private extension View {
+    /// Lets a row be dragged onto another to reorder the Vault, with a line marking the drop target.
+    @ViewBuilder
+    func reorderable(_ id: Account.ID, enabled: Bool, onDrop: @escaping (Account.ID, Account.ID) -> Void) -> some View {
+        if enabled {
+            modifier(ReorderableRow(id: id, onDrop: onDrop))
+        } else {
+            self
+        }
+    }
+}
+
+private struct ReorderableRow: ViewModifier {
+    let id: Account.ID
+    let onDrop: (Account.ID, Account.ID) -> Void
+    @State private var isTargeted = false
+
+    func body(content: Content) -> some View {
+        content
+            .draggable(id.uuidString)
+            .dropDestination(for: String.self) { items, _ in
+                guard let dragged = items.first.flatMap(UUID.init(uuidString:)) else { return false }
+                onDrop(dragged, id)
+                return true
+            } isTargeted: { isTargeted = $0 }
+            .overlay(alignment: .top) {
+                if isTargeted {
+                    Rectangle().fill(Color.accentColor).frame(height: 2).padding(.horizontal, 8)
+                }
+            }
     }
 }
 
