@@ -74,6 +74,14 @@ struct CodeGenerationTests {
         #expect(account(.sha1, digits: 6, period: period).code(at: at(time)).secondsRemaining == expected)
     }
 
+    @Test func codeIsExpiringSoonOnlyInTheLastFiveSeconds() {
+        let a = account(.sha1, digits: 6)
+        #expect(a.code(at: at(1234567914)).isExpiringSoon == false) // 6 s left
+        #expect(a.code(at: at(1234567915)).isExpiringSoon == true) // 5 s left
+        #expect(a.code(at: at(1234567919)).isExpiringSoon == true) // 1 s left
+        #expect(a.code(at: at(1234567920)).isExpiringSoon == false) // new Period, 30 s left
+    }
+
     @Test func sixtySecondPeriodKeepsTheSameCodeAcrossThirtySeconds() {
         let a = account(.sha1, digits: 6, period: 60)
         #expect(a.code(at: at(1200)).value == a.code(at: at(1259)).value)
