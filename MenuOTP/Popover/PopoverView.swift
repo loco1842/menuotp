@@ -38,6 +38,10 @@ struct PopoverView: View {
         .task(id: popover.openCount) {
             query = ""
             selectedID = visible.first?.id
+            // Drop and re-take focus: setting a FocusState to the value it already holds does nothing,
+            // and the field may still think it's focused from the last time the popover was open.
+            isFilterFocused = false
+            await Task.yield()
             isFilterFocused = true
         }
         .onChange(of: query) {
