@@ -36,6 +36,26 @@ public struct Secret: Hashable, Sendable, Codable, CustomStringConvertible {
 
     public var description: String { "Secret(\(bytes.count) bytes)" }
 
+    /// The Secret as unpadded uppercase Base32, e.g. to pre-fill the review form.
+    public var base32: String {
+        let alphabet = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZ234567")
+        var output = ""
+        var buffer: UInt32 = 0
+        var bitCount = 0
+        for byte in bytes {
+            buffer = (buffer << 8) | UInt32(byte)
+            bitCount += 8
+            while bitCount >= 5 {
+                bitCount -= 5
+                output.append(alphabet[Int((buffer >> UInt32(bitCount)) & 0x1F)])
+            }
+        }
+        if bitCount > 0 {
+            output.append(alphabet[Int((buffer << UInt32(5 - bitCount)) & 0x1F)])
+        }
+        return output
+    }
+
     private static let alphabet: [Character: UInt8] = {
         var map: [Character: UInt8] = [:]
         for (index, character) in "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".enumerated() {

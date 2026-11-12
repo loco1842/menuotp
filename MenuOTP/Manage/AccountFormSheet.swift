@@ -16,6 +16,36 @@ struct AccountFormRequest: Identifiable {
     var notice: String?
 }
 
+extension AccountFormRequest {
+    /// Pre-filled from a draft (Paste URI, Scan from screen); nothing is saved until Add Account.
+    init(draft: AccountDraft, notice: String? = nil) {
+        self.init(
+            displayName: draft.displayName ?? "",
+            issuer: draft.issuer ?? "",
+            label: draft.label ?? "",
+            link: draft.link?.absoluteString ?? "",
+            secret: draft.secret.base32,
+            algorithm: draft.algorithm,
+            digits: draft.digits,
+            period: draft.period,
+            notice: notice
+        )
+    }
+
+    /// Paste URI: the form pre-filled from the clipboard's otpauth:// URI, or empty with the reason.
+    init(pasting clipboardText: String?) {
+        do {
+            self.init(draft: try OTPAuthURI.parse(clipboardText ?? ""))
+        } catch .empty {
+            self.init(notice: "The clipboard is empty. Copy an otpauth:// link first, or enter the Account below.")
+        } catch {
+            self.init(notice: "The clipboard doesn’t hold a usable otpauth:// link. "
+                + (error.errorDescription ?? "")
+                + " Enter the Account below instead.")
+        }
+    }
+}
+
 /// The Add/review sheet: Display Name, Issuer, Label, Link, Secret (live Base32 validation),
 /// and a collapsed Advanced section defaulting to SHA-1 / 6 / 30s.
 struct AccountFormSheet: View {
@@ -98,6 +128,9 @@ struct AccountFormSheet: View {
                         Picker("Period", selection: $form.period) {
                             Text("30s").tag(30)
                             Text("60s").tag(60)
+                            if ![30, 60].contains(form.period) {
+                                Text("\(form.period)s").tag(form.period)
+                            }
                         }
                         .pickerStyle(.segmented)
                     }

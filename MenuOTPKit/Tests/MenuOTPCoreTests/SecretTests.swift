@@ -42,6 +42,20 @@ struct SecretTests {
         #expect(throws: SecretError.invalidLength) { try Secret(base32: input) }
     }
 
+    // RFC 4648 §10 test vectors, without the optional padding.
+    @Test(arguments: [
+        ("", ""),
+        ("f", "MY"),
+        ("fo", "MZXQ"),
+        ("foo", "MZXW6"),
+        ("foob", "MZXW6YQ"),
+        ("fooba", "MZXW6YTB"),
+        ("foobar", "MZXW6YTBOI"),
+    ])
+    func encodesBackToBase32(ascii: String, base32: String) {
+        #expect(Secret(bytes: Data(ascii.utf8)).base32 == base32)
+    }
+
     @Test func everyErrorExplainsItself() {
         let errors: [SecretError] = [.empty, .invalidCharacter("0"), .invalidLength]
         for error in errors {
