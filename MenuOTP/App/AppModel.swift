@@ -28,11 +28,7 @@ final class AppModel {
 
     @discardableResult
     func add(_ draft: AccountDraft) throws -> Account {
-        guard var vault else { throw VaultUnavailable() }
-        let account = try vault.add(draft, at: .now)
-        self.vault = vault
-        accounts = vault.accounts
-        return account
+        try mutateVault { try $0.add(draft, at: .now) }
     }
 
     // MARK: - Edit, delete, reorder, Duplicates (ticket 04)
@@ -56,9 +52,7 @@ final class AppModel {
 
     /// Appends every Account found in `inputs` and returns the import summary.
     func importAccounts(from inputs: [ImportInput]) throws -> ImportSummary {
-        var summary: ImportSummary?
-        try mutateVault { summary = try $0.importAccounts(from: inputs, at: .now) }
-        return summary!
+        try mutateVault { try $0.importAccounts(from: inputs, at: .now) }
     }
 
     // MARK: - Backup (ticket 08)
@@ -69,10 +63,13 @@ final class AppModel {
         return try await Task.detached { try Backup.encode(vault, password: password) }.value
     }
 
-    private func mutateVault(_ change: (inout Vault) throws -> Void) throws {
+    /// Applies `change` to the Vault and publishes the result; refused while the Vault couldn't be loaded.
+    @discardableResult
+    private func mutateVault<Result>(_ change: (inout Vault) throws -> Result) throws -> Result {
         guard var vault else { throw VaultUnavailable() }
-        try change(&vault)
+        let result = try change(&vault)
         self.vault = vault
         accounts = vault.accounts
+        return result
     }
 }

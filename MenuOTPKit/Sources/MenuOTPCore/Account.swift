@@ -64,9 +64,15 @@ public struct Account: Identifiable, Hashable, Sendable, Codable {
     }
 }
 
-extension Optional where Wrapped == String {
-    var nonEmpty: String? {
-        guard let value = self?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty else { return nil }
-        return value
+extension String {
+    /// The text trimmed of whitespace and newlines, or nil when nothing is left.
+    public var nonEmpty: String? {
+        let value = trimmingCharacters(in: .whitespacesAndNewlines)
+        return value.isEmpty ? nil : value
     }
+}
+
+extension Optional where Wrapped == String {
+    /// The text trimmed of whitespace and newlines, or nil when it's nil or nothing is left.
+    public var nonEmpty: String? { self?.nonEmpty }
 }

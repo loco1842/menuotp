@@ -2,8 +2,14 @@ import Foundation
 import MenuOTPCore
 import Security
 
-/// Stores the Vault blob as one generic-password item in the local login Keychain (ADR-0001):
-/// not synchronizable, accessible when unlocked, this device only.
+/// Stores the Vault blob as one generic-password item in the file-based login Keychain (ADR-0001),
+/// not synchronizable. Access is governed by the item's ACL (the app's code signature) and the login
+/// keychain's lock state.
+///
+/// The item is saved with `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`, but without
+/// `kSecUseDataProtectionKeychain` it lands in the file-based keychain, where Apple documents that
+/// attribute as unsupported ("only if you also set … kSecUseDataProtectionKeychain … or
+/// kSecAttrSynchronizable"; see also TN3137). Treat it as intent, not an enforced guarantee.
 public struct KeychainVaultStore: VaultStore {
     public static let defaultService = "dev.loco.menuotp"
 

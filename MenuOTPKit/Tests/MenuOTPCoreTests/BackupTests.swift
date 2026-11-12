@@ -1,5 +1,7 @@
 import Foundation
 import Testing
+// Deliberate exception to "public interface only": a future-version file can only be made through the
+// internal `encode(_:password:iterations:formatVersion:)`; patching bytes would hard-code the layout.
 @testable import MenuOTPCore
 
 private let monday = Date(timeIntervalSince1970: 1_700_000_000)
@@ -27,9 +29,9 @@ struct BackupTests {
         let vault = try populatedVault()
 
         let file = try Backup.encode(vault, password: "correct horse", iterations: fastIterations)
-        let restored = try Backup.decode(file, password: "correct horse")
+        let decoded = try Backup.decode(file, password: "correct horse")
 
-        #expect(restored == vault.accounts)
+        #expect(decoded == vault.accounts)
     }
 
     @Test func aBackupMadeWithTheDefaultIterationCountOpens() throws {
@@ -144,8 +146,67 @@ struct BackupTests {
         )
 
         #expect(summary.added.isEmpty)
-        #expect(summary.skipped == [ImportSkippedEntry(source: "vault.menuotpbackup", reason: .backup(.wrongPassword))])
+        #expect(summary.skipped == [ImportSkip(source: "vault.menuotpbackup", reason: .backup(.wrongPassword))])
         #expect(vault.accounts == before)
         #expect(try Vault(store: store).accounts == before)
+    }
+    @Test func importingAlreadyDecodedBackupAccountsAppendsThemWithNewIDs() throws {
+        let original = try populatedVault()
+        let file = try Backup.encode(original, password: "correct horse", iterations: fastIterations)
+        let decoded = try Backup.decode(file, password: "correct horse")
+        let store = InMemoryVaultStore()
+        var vault = try Vault(store: store)
+
+        let summary = try vault.importAccounts(
+            from: [ImportInput(source: "vault.menuotpbackup", content: .backupAccounts(decoded))],
+            at: friday
+        )
+
+        #expect(summary.added.count == 2)
+        #expect(summary.skipped.isEmpty)
+        let accounts = try Vault(store: store).accounts
+        #expect(accounts.map(\.issuer) == ["GitHub", "Amazon"])
+        #expect(accounts.map(\.addedAt) == [monday, tuesday])
+        #expect(accounts[0].displayName == "Work GitHub")
+        #expect(accounts[0].secret == original.accounts[0].secret)
+        #expect(Set(accounts.map(\.id)).isDisjoint(with: original.accounts.map(\.id)))
+    }
+    @Test func aBackupWhosePasswordWasNotEnteredIsReportedAsSkipped() throws {
+        let store = InMemoryVaultStore()
+        var vault = try Vault(store: store)
+
+        let summary = try vault.importAccounts(
+            from: [ImportInput(source: "vault.menuotpbackup", failure: .backupPasswordNotEntered)],
+            at: friday
+        )
+
+        #expect(summary.added.isEmpty)
+        #expect(summary.skipped == [ImportSkip(source: "vault.menuotpbackup", reason: .backupPasswordNotEntered)])
+        #expect(ImportSkipReason.backupPasswordNotEntered.errorDescription?.contains("password") == true)
+        #expect(try Vault(store: store).accounts.isEmpty)
+    }
+    @Test func backupAccountsWithUnsupportedDigitsOrPeriodAreSkippedByName() throws {
+        let secret = try Secret(base32: "JBSWY3DPEHPK3PXP")
+        let backupAccounts = [
+            Account(issuer: "Good", secret: secret, digits: 8, period: 300, addedAt: monday),
+            Account(issuer: "Seven", label: "alice", secret: secret, digits: 7, addedAt: monday),
+            Account(issuer: "Zero", secret: secret, period: 0, addedAt: monday),
+            Account(label: "Long", secret: secret, period: 301, addedAt: monday),
+        ]
+        let store = InMemoryVaultStore()
+        var vault = try Vault(store: store)
+
+        let summary = try vault.importAccounts(
+            from: [ImportInput(source: "vault.menuotpbackup", content: .backupAccounts(backupAccounts))],
+            at: friday
+        )
+
+        #expect(summary.added.map(\.issuer) == ["Good"])
+        #expect(summary.skipped == [
+            ImportSkip(source: "vault.menuotpbackup", name: "Seven (alice)", reason: .unsupportedBackupParameters),
+            ImportSkip(source: "vault.menuotpbackup", name: "Zero", reason: .unsupportedBackupParameters),
+            ImportSkip(source: "vault.menuotpbackup", name: "Long", reason: .unsupportedBackupParameters),
+        ])
+        #expect(try Vault(store: store).accounts.map(\.issuer) == ["Good"])
     }
 }

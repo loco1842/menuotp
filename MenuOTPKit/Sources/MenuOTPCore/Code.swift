@@ -22,7 +22,9 @@ public struct Code: Hashable, Sendable {
 /// Period arithmetic shared by every Account and the popover's shared ring (T0 = 0).
 public enum Period {
     /// Whole seconds left in the current Period at `date`, in `1...period`.
+    /// A Period below 1 second (only from a damaged Vault) counts as 1 second rather than trapping.
     public static func secondsRemaining(period: Int, at date: Date) -> Int {
+        let period = max(1, period)
         let periodSeconds = Double(period)
         let time = date.timeIntervalSince1970
         let elapsed = time - Double(counter(period: period, at: date)) * periodSeconds
@@ -30,7 +32,7 @@ public enum Period {
     }
 
     static func counter(period: Int, at date: Date) -> UInt64 {
-        UInt64(max(0, (date.timeIntervalSince1970 / Double(period)).rounded(.down)))
+        UInt64(max(0, (date.timeIntervalSince1970 / Double(max(1, period))).rounded(.down)))
     }
 }
 
@@ -55,11 +57,13 @@ extension Account {
             | (UInt32(mac[offset + 1]) << 16)
             | (UInt32(mac[offset + 2]) << 8)
             | UInt32(mac[offset + 3])
+        // Import only lets 6 or 8 through; clamping keeps a damaged Vault from trapping here.
+        let digits = min(max(digits, 1), 9)
         var modulus: UInt32 = 1
         for _ in 0..<digits { modulus *= 10 }
         let number = String(binary % modulus)
         let padded = String(repeating: "0", count: max(0, digits - number.count)) + number
 
-        return Code(value: padded, secondsRemaining: remaining, period: period)
+        return Code(value: padded, secondsRemaining: remaining, period: max(1, period))
     }
 }

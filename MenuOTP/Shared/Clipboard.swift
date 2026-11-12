@@ -25,6 +25,11 @@ enum Clipboard {
         clearer.copy(code.value)
     }
 
+    /// Clears the clipboard now if it still holds the last Code copied (called on Quit).
+    static func clearIfStillOurs() {
+        clearer.clearNowIfStillOurs()
+    }
+
     /// The clipboard's text, if it holds any (read by Paste URI).
     static func string() -> String? {
         NSPasteboard.general.string(forType: .string)

@@ -75,9 +75,8 @@ public enum Backup {
     static func encode(_ accounts: [Account], password: String, iterations: Int, formatVersion: Int) throws -> Data {
         guard !password.isEmpty else { throw BackupError.emptyPassword }
         precondition((1...maximumIterations).contains(iterations), "iteration count out of range")
-        var salt = Data(count: saltLength)
-        let status = salt.withUnsafeMutableBytes { SecRandomCopyBytes(kSecRandomDefault, saltLength, $0.baseAddress!) }
-        guard status == errSecSuccess else { throw BackupError.corrupt }
+        // A fresh random key's bytes: CryptoKit's system CSPRNG, without reaching for Security.
+        let salt = SymmetricKey(size: SymmetricKeySize(bitCount: saltLength * 8)).withUnsafeBytes { Data($0) }
 
         var header = magic
         header.appendBigEndian(formatVersion, bytes: 2)
@@ -144,9 +143,15 @@ private extension Data {
 }
 
 extension Account {
-    /// The same Account under a new ID, so a restored Account never clashes with one already in the Vault.
-    var restoredCopy: Account {
+    /// The same Account under a new ID, so an Account imported from a Backup never clashes with one already in the Vault.
+    var importedCopy: Account {
         Account(issuer: issuer, label: label, displayName: displayName, link: link, secret: secret,
                 algorithm: algorithm, digits: digits, period: period, addedAt: addedAt)
+    }
+
+    /// How the import summary names a skipped Account: "Main line (Label)", or the main line alone.
+    var summaryName: String? {
+        guard !mainLine.isEmpty else { return nil }
+        return secondLine.map { "\(mainLine) (\($0))" } ?? mainLine
     }
 }

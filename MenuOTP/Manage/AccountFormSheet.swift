@@ -46,7 +46,7 @@ extension AccountFormRequest {
     }
 }
 
-/// The Add/review sheet: Display Name, Issuer, Label, Link, Secret (live Base32 validation),
+/// The Add/review sheet: Display Name, Issuer, Label, Link, Secret (masked, live Base32 validation),
 /// and a collapsed Advanced section defaulting to SHA-1 / 6 / 30s.
 struct AccountFormSheet: View {
     @Environment(AppModel.self) private var model
@@ -76,20 +76,10 @@ struct AccountFormSheet: View {
         return nil
     }
 
-    private var linkURL: URL? {
-        let text = form.link.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return nil }
-        if let url = URL(string: text), url.scheme != nil { return url }
-        return URL(string: "https://" + text)
-    }
-
-    private var linkProblem: String? {
-        let text = form.link.trimmingCharacters(in: .whitespacesAndNewlines)
-        return !text.isEmpty && linkURL == nil ? "This doesn’t look like a web address." : nil
-    }
+    private var link: LinkText { LinkText(form.link) }
 
     private var canAdd: Bool {
-        if case .success = secretResult, linkProblem == nil { return true }
+        if case .success = secretResult, link.problem == nil { return true }
         return false
     }
 
@@ -105,13 +95,13 @@ struct AccountFormSheet: View {
                     TextField("Issuer", text: $form.issuer, prompt: Text("e.g. GitHub"))
                     TextField("Label", text: $form.label, prompt: Text("e.g. you@example.com"))
                     TextField("Link", text: $form.link, prompt: Text("https://… (optional)"))
-                    if let linkProblem {
+                    if let linkProblem = link.problem {
                         Text(linkProblem).font(.caption).foregroundStyle(.red)
                     }
                 }
                 Section {
-                    TextField("Secret", text: $form.secret, prompt: Text("Base32, e.g. JBSW Y3DP EHPK 3PXP"))
-                        .font(.body.monospaced())
+                    // Masked, even when pre-filled from a URI or scan: the Secret is never shown in clear.
+                    SecureField("Secret", text: $form.secret, prompt: Text("Base32, e.g. JBSW Y3DP EHPK 3PXP"))
                         .autocorrectionDisabled()
                     if let secretProblem {
                         Text(secretProblem).font(.caption).foregroundStyle(.red)
@@ -157,10 +147,10 @@ struct AccountFormSheet: View {
     private func add() {
         guard case .success(let secret) = secretResult else { return }
         let draft = AccountDraft(
-            issuer: form.issuer.trimmedOrNil,
-            label: form.label.trimmedOrNil,
-            displayName: form.displayName.trimmedOrNil,
-            link: linkURL,
+            issuer: form.issuer.nonEmpty,
+            label: form.label.nonEmpty,
+            displayName: form.displayName.nonEmpty,
+            link: link.url,
             secret: secret,
             algorithm: form.algorithm,
             digits: form.digits,
@@ -173,12 +163,5 @@ struct AccountFormSheet: View {
         } catch {
             saveError = "Couldn’t save the Account: \(error.localizedDescription)"
         }
-    }
-}
-
-private extension String {
-    var trimmedOrNil: String? {
-        let trimmed = trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.isEmpty ? nil : trimmed
     }
 }

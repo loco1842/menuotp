@@ -47,8 +47,8 @@ struct AddMenu: View {
         let urls = panel.urls.filter { !isBackup($0) }
         let backupInputs = await BackupPasswordPrompt.inputs(forBackupsAt: panel.urls.filter(isBackup))
         let imageInputs = await Task.detached { QRCodeDecoder.importInputs(fromImagesAt: urls) }.value
+        // Every chosen file yields at least one input, so the summary shows even if all were skipped.
         let inputs = imageInputs + backupInputs
-        guard !inputs.isEmpty else { return }
         do {
             sheet = .importSummary(ImportReport(summary: try model.importAccounts(from: inputs)))
         } catch {
