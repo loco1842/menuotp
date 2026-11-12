@@ -12,7 +12,7 @@ public struct ImportInput: Equatable, Sendable {
         case payload(String)
         /// The source produced no payload; reported in the summary as skipped.
         case failed(ImportSkipReason)
-        /// A Backup file's bytes and the password to open it with; its Accounts are restored
+        /// A Backup file's bytes and the password to open it with; its Accounts are imported
         /// with their Display Names, Links, added dates and order.
         case backup(Data, password: String)
     }
@@ -31,7 +31,7 @@ public struct ImportInput: Equatable, Sendable {
     }
 }
 
-/// Why an entry wasn't added. Grows as Import learns new sources.
+/// Why something wasn't added. Grows as Import learns new sources.
 public enum ImportSkipReason: Equatable, Sendable, LocalizedError {
     /// A Backup couldn't be opened (wrong password, damaged file, newer format).
     case backup(BackupError)
@@ -43,17 +43,17 @@ public enum ImportSkipReason: Equatable, Sendable, LocalizedError {
     case unsupportedPayload
     /// The payload is an `otpauth://` URI that can't become an Account (HOTP, invalid Secret, …).
     case invalidURI(OTPAuthURIError)
-    // Google Authenticator exports (`otpauth-migration://`): entries are reported by Issuer and
-    // Label through `ImportSkippedEntry.entry`.
-    /// A Google Authenticator export that can't be decoded; none of its entries were added.
+    // Google Authenticator exports (`otpauth-migration://`): their Accounts are reported by Issuer and
+    // Label through `ImportSkip.name`.
+    /// A Google Authenticator export that can't be decoded; none of its Accounts were added.
     case malformedMigration
-    /// An HOTP (counter-based) entry of a Google Authenticator export.
+    /// An HOTP (counter-based) Account in a Google Authenticator export.
     case hotpAccount
-    /// An entry of a Google Authenticator export that is neither TOTP nor HOTP.
+    /// An Account in a Google Authenticator export that is neither TOTP nor HOTP.
     case unknownOTPType
-    /// An entry of a Google Authenticator export with an algorithm or digit count MenuOTP can't use.
+    /// An Account in a Google Authenticator export with an algorithm or digit count MenuOTP can't use.
     case unsupportedMigrationParameters
-    /// An entry of a Google Authenticator export without a Secret.
+    /// An Account in a Google Authenticator export without a Secret.
     case emptySecret
 
     public var errorDescription: String? {
@@ -65,25 +65,25 @@ public enum ImportSkipReason: Equatable, Sendable, LocalizedError {
         case .invalidURI(let error): error.errorDescription
         case .malformedMigration: "The Google Authenticator export couldn’t be read."
         case .hotpAccount: "HOTP (counter-based) Accounts aren’t supported."
-        case .unknownOTPType: "This entry isn’t a TOTP Account."
-        case .unsupportedMigrationParameters: "This entry uses an algorithm or digit count that isn’t supported."
-        case .emptySecret: "This entry has no Secret."
+        case .unknownOTPType: "This isn’t a TOTP Account."
+        case .unsupportedMigrationParameters: "This Account uses an algorithm or digit count that isn’t supported."
+        case .emptySecret: "This Account has no Secret."
         }
     }
 }
 
-/// An entry Import skipped, with where it came from and why.
-public struct ImportSkippedEntry: Equatable, Sendable {
+/// Something Import skipped, with where it came from and why.
+public struct ImportSkip: Equatable, Sendable {
     /// The input's source, e.g. a file name.
     public var source: String
-    /// What was skipped within the source, when the source holds several entries
-    /// (e.g. "GitHub (alice)" for an entry of a Google Authenticator export).
-    public var entry: String?
+    /// The name of what was skipped within the source, when the source holds several Accounts
+    /// (e.g. "GitHub (alice)" for an Account in a Google Authenticator export).
+    public var name: String?
     public var reason: ImportSkipReason
 
-    public init(source: String, entry: String? = nil, reason: ImportSkipReason) {
+    public init(source: String, name: String? = nil, reason: ImportSkipReason) {
         self.source = source
-        self.entry = entry
+        self.name = name
         self.reason = reason
     }
 }
@@ -92,11 +92,11 @@ public struct ImportSkippedEntry: Equatable, Sendable {
 public struct ImportSummary: Equatable, Sendable {
     /// The Accounts added, in the order they were appended.
     public var added: [Account]
-    public var skipped: [ImportSkippedEntry]
+    public var skipped: [ImportSkip]
     /// How many of the added Accounts are Duplicates (of each other or of Accounts already in the Vault).
     public var duplicateCount: Int
 
-    public init(added: [Account], skipped: [ImportSkippedEntry], duplicateCount: Int) {
+    public init(added: [Account], skipped: [ImportSkip], duplicateCount: Int) {
         self.added = added
         self.skipped = skipped
         self.duplicateCount = duplicateCount
@@ -109,10 +109,10 @@ extension Vault {
     @discardableResult
     public mutating func importAccounts(from inputs: [ImportInput], at date: Date) throws -> ImportSummary {
         var added: [Account] = []
-        var skipped: [ImportSkippedEntry] = []
+        var skipped: [ImportSkip] = []
         for input in inputs {
             let result = ImportPayload.read(input)
-            added += result.drafts.map { Account(draft: $0, addedAt: date) } + result.restored
+            added += result.drafts.map { Account(draft: $0, addedAt: date) } + result.imported
             skipped += result.skipped
         }
 
@@ -127,37 +127,37 @@ extension Vault {
     }
 }
 
-/// Classifies one input and turns it into drafts and skipped entries.
+/// Classifies one input and turns it into drafts, Backup Accounts and skips.
 enum ImportPayload {
     struct Result {
         var drafts: [AccountDraft] = []
-        var skipped: [ImportSkippedEntry] = []
-        /// Accounts restored from a Backup, keeping their fields and added dates (with new IDs).
-        var restored: [Account] = []
+        var skipped: [ImportSkip] = []
+        /// Accounts brought in from a Backup, keeping their fields and added dates (with new IDs).
+        var imported: [Account] = []
     }
 
     static func read(_ input: ImportInput) -> Result {
         switch input.content {
         case .backup(let data, let password):
             do {
-                return Result(restored: try Backup.decode(data, password: password).map(\.restoredCopy))
+                return Result(imported: try Backup.decode(data, password: password).map(\.importedCopy))
             } catch {
-                return Result(skipped: [ImportSkippedEntry(source: input.source, reason: .backup(error))])
+                return Result(skipped: [ImportSkip(source: input.source, reason: .backup(error))])
             }
         case .failed(let reason):
-            return Result(skipped: [ImportSkippedEntry(source: input.source, reason: reason)])
+            return Result(skipped: [ImportSkip(source: input.source, reason: reason)])
         case .payload(let text):
             switch Kind(text) {
             case .otpauth:
                 do {
                     return Result(drafts: [try OTPAuthURI.parse(text)])
                 } catch {
-                    return Result(skipped: [ImportSkippedEntry(source: input.source, reason: .invalidURI(error))])
+                    return Result(skipped: [ImportSkip(source: input.source, reason: .invalidURI(error))])
                 }
             case .migration:
                 return GoogleAuthenticatorMigration.read(text, source: input.source)
             case .unsupported:
-                return Result(skipped: [ImportSkippedEntry(source: input.source, reason: .unsupportedPayload)])
+                return Result(skipped: [ImportSkip(source: input.source, reason: .unsupportedPayload)])
             }
         }
     }

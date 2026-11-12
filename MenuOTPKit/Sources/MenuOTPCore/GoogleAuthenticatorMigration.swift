@@ -1,6 +1,6 @@
 import Foundation
 
-/// Reads a Google Authenticator export, `otpauth-migration://offline?data=…`, into drafts and skipped entries.
+/// Reads a Google Authenticator export, `otpauth-migration://offline?data=…`, into drafts and skips.
 ///
 /// `data` is a Base64 protobuf `MigrationPayload` (field numbers below). Exports carry no Period,
 /// so every Account gets 30 seconds, which is all Google Authenticator exports. A multi-QR export is
@@ -8,7 +8,7 @@ import Foundation
 enum GoogleAuthenticatorMigration {
     static func read(_ text: String, source: String) -> ImportPayload.Result {
         guard let bytes = payloadBytes(text), let entries = try? Self.entries(of: bytes) else {
-            return ImportPayload.Result(skipped: [ImportSkippedEntry(source: source, reason: .malformedMigration)])
+            return ImportPayload.Result(skipped: [ImportSkip(source: source, reason: .malformedMigration)])
         }
 
         var result = ImportPayload.Result()
@@ -17,7 +17,7 @@ enum GoogleAuthenticatorMigration {
             case .success(let draft):
                 result.drafts.append(draft)
             case .failure(let reason):
-                result.skipped.append(ImportSkippedEntry(source: source, entry: entry.summaryName, reason: reason))
+                result.skipped.append(ImportSkip(source: source, name: entry.summaryName, reason: reason))
             }
         }
         return result
@@ -92,7 +92,7 @@ enum GoogleAuthenticatorMigration {
             return trimmed.isEmpty ? nil : trimmed
         }
 
-        /// How the summary names a skipped entry: "Issuer (Label)", or whichever of the two exists.
+        /// How the summary names a skipped item: "Issuer (Label)", or whichever of the two exists.
         var summaryName: String? {
             switch issuerAndLabel {
             case (let issuer?, let label?): "\(issuer) (\(label))"

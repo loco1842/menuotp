@@ -36,11 +36,11 @@ struct ImportSummarySheet: View {
                 }
 
                 if !summary.skipped.isEmpty {
-                    List(Array(summary.skipped.enumerated()), id: \.offset) { _, entry in
+                    List(Array(summary.skipped.enumerated()), id: \.offset) { _, skip in
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(entry.entry.map { "\(entry.source) — \($0)" } ?? entry.source)
+                            Text(skip.name.map { "\(skip.source) — \($0)" } ?? skip.source)
                                 .fontWeight(.medium)
-                            Text(entry.reason.errorDescription ?? "Skipped.")
+                            Text(skip.reason.errorDescription ?? "Skipped.")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
@@ -74,6 +74,6 @@ struct ImportSummarySheet: View {
     }
 
     private func skippedText(_ count: Int) -> String {
-        count == 1 ? "1 entry skipped" : "\(count) entries skipped"
+        "\(count) skipped"
     }
 }

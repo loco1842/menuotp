@@ -27,9 +27,9 @@ struct BackupTests {
         let vault = try populatedVault()
 
         let file = try Backup.encode(vault, password: "correct horse", iterations: fastIterations)
-        let restored = try Backup.decode(file, password: "correct horse")
+        let decoded = try Backup.decode(file, password: "correct horse")
 
-        #expect(restored == vault.accounts)
+        #expect(decoded == vault.accounts)
     }
 
     @Test func aBackupMadeWithTheDefaultIterationCountOpens() throws {
@@ -144,7 +144,7 @@ struct BackupTests {
         )
 
         #expect(summary.added.isEmpty)
-        #expect(summary.skipped == [ImportSkippedEntry(source: "vault.menuotpbackup", reason: .backup(.wrongPassword))])
+        #expect(summary.skipped == [ImportSkip(source: "vault.menuotpbackup", reason: .backup(.wrongPassword))])
         #expect(vault.accounts == before)
         #expect(try Vault(store: store).accounts == before)
     }

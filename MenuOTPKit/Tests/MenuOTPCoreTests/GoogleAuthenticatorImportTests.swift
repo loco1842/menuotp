@@ -93,8 +93,8 @@ struct GoogleAuthenticatorImportTests {
         #expect(summary.duplicateCount == 4)
 
         #expect(summary.skipped == [
-            ImportSkippedEntry(source: "ga.png", entry: "hotpitem", reason: .hotpAccount),
-            ImportSkippedEntry(source: "ga.png", entry: "hotpitem2", reason: .hotpAccount),
+            ImportSkip(source: "ga.png", name: "hotpitem", reason: .hotpAccount),
+            ImportSkip(source: "ga.png", name: "hotpitem2", reason: .hotpAccount),
         ])
         #expect(vault.accounts == summary.added)
     }
@@ -114,7 +114,7 @@ struct GoogleAuthenticatorImportTests {
             #expect(account.secret.base32 == "7KSQL2JTUDIS5EF65KLMRQIIGY")
             #expect(account.code(at: at59).value == (try code(ofURI: scitoURI, at: at59)))
         }
-        #expect(summary.skipped == [ImportSkippedEntry(source: "hotp.png", entry: "hotp demo", reason: .hotpAccount)])
+        #expect(summary.skipped == [ImportSkip(source: "hotp.png", name: "hotp demo", reason: .hotpAccount)])
     }
 
     @Test func aRawPlusInTheDataIsNotReadAsASpace() throws {
@@ -163,8 +163,8 @@ struct GoogleAuthenticatorImportTests {
 
         #expect(summary.added.isEmpty)
         #expect(summary.skipped == [
-            ImportSkippedEntry(source: "ga.png", entry: "Acme (carol)", reason: .unknownOTPType),
-            ImportSkippedEntry(source: "ga.png", entry: "Acme (dave)", reason: .unknownOTPType),
+            ImportSkip(source: "ga.png", name: "Acme (carol)", reason: .unknownOTPType),
+            ImportSkip(source: "ga.png", name: "Acme (dave)", reason: .unknownOTPType),
         ])
     }
 
@@ -198,7 +198,7 @@ struct GoogleAuthenticatorImportTests {
 
         #expect(summary.added.map(\.issuer) == ["Example"])
         #expect(summary.skipped == ["garbled.png", "no-data.png", "truncated.png", "garbage.png"].map {
-            ImportSkippedEntry(source: $0, reason: .malformedMigration)
+            ImportSkip(source: $0, reason: .malformedMigration)
         })
         #expect(summary.skipped.allSatisfy { $0.reason.errorDescription?.isEmpty == false })
     }

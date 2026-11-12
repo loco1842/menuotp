@@ -144,8 +144,8 @@ private extension Data {
 }
 
 extension Account {
-    /// The same Account under a new ID, so a restored Account never clashes with one already in the Vault.
-    var restoredCopy: Account {
+    /// The same Account under a new ID, so an Account imported from a Backup never clashes with one already in the Vault.
+    var importedCopy: Account {
         Account(issuer: issuer, label: label, displayName: displayName, link: link, secret: secret,
                 algorithm: algorithm, digits: digits, period: period, addedAt: addedAt)
     }
