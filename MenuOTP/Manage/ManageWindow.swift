@@ -12,16 +12,21 @@ enum ManageSheet: Identifiable {
     }
 }
 
-/// The Manage window, variant A: an Accounts tab (sidebar + detail); Settings arrives in ticket 09.
+/// The Manage window, variant A: an Accounts tab (sidebar + detail) and a Settings tab.
 struct ManageWindow: View {
     @Environment(AppModel.self) private var model
+    @Environment(ManageNavigation.self) private var navigation
     @State private var sheet: ManageSheet?
     @State private var selection: Account.ID?
 
     var body: some View {
-        TabView {
+        TabView(selection: Bindable(navigation).tab) {
             AccountsTab(selection: $selection)
                 .tabItem { Label("Accounts", systemImage: "person.2") }
+                .tag(ManageTab.accounts)
+            SettingsTab()
+                .tabItem { Label("Settings", systemImage: "gearshape") }
+                .tag(ManageTab.settings)
         }
         .toolbar {
             ToolbarItemGroup {
