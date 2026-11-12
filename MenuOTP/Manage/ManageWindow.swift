@@ -5,11 +5,13 @@ import SwiftUI
 enum ManageSheet: Identifiable {
     case accountForm(AccountFormRequest)
     case importSummary(ImportReport)
+    case backup
 
     var id: String {
         switch self {
         case .accountForm(let request): "form-\(request.id)"
         case .importSummary(let report): "import-\(report.id)"
+        case .backup: "backup"
         }
     }
 }
@@ -28,6 +30,13 @@ struct ManageWindow: View {
         .toolbar {
             ToolbarItemGroup {
                 AddMenu(sheet: $sheet)
+                Button {
+                    sheet = .backup
+                } label: {
+                    Label("Backup…", systemImage: "externaldrive.badge.timemachine")
+                }
+                .help("Save an encrypted Backup of the whole Vault")
+                .disabled(model.accounts.isEmpty)
             }
         }
         .sheet(item: $sheet) { sheet in
@@ -37,6 +46,9 @@ struct ManageWindow: View {
                     .environment(model)
             case .importSummary(let report):
                 ImportSummarySheet(report: report)
+            case .backup:
+                BackupSheet()
+                    .environment(model)
             }
         }
         .frame(minWidth: 720, minHeight: 480)
