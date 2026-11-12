@@ -8,7 +8,7 @@ public struct ImportInput: Equatable, Sendable {
     public var content: Content
 
     public enum Content: Equatable, Sendable {
-        /// A decoded payload: an `otpauth://` URI (or, from ticket 06, an `otpauth-migration://` export).
+        /// A decoded payload: an `otpauth://` URI or a Google Authenticator `otpauth-migration://` export.
         case payload(String)
         /// The source produced no payload; reported in the summary as skipped.
         case failed(ImportSkipReason)
