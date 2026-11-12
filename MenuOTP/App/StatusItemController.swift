@@ -28,14 +28,41 @@ final class StatusItemController {
         guard statusItem == nil else { return }
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         if let button = item.button {
-            // A static icon only; never a Code (story 16).
-            button.image = NSImage(systemSymbolName: "lock.rotation", accessibilityDescription: "MenuOTP")
+            // A countdown ring for the shared 30s Period; never a Code (story 16).
+            button.image = CountdownIcon.image(secondsRemaining: Period.secondsRemaining(period: PopoverHeader.sharedPeriod, at: .now),
+                                               period: PopoverHeader.sharedPeriod)
+            button.setAccessibilityLabel("MenuOTP")
             button.target = self
             button.action = #selector(statusItemClicked)
             // Right-click opens the context menu (Manage…, Quit) instead of the popover.
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
         }
         statusItem = item
+        startIconTimer()
+    }
+
+    @ObservationIgnored private var iconTimer: Timer?
+
+    /// Redraws the menubar ring once a second, aligned to whole seconds so it changes exactly
+    /// when the Period rolls over.
+    private func startIconTimer() {
+        let now = Date.now
+        let nextSecond = Date(timeIntervalSince1970: now.timeIntervalSince1970.rounded(.down) + 1)
+        let timer = Timer(fire: nextSecond, interval: 1, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.updateIcon() }
+        }
+        timer.tolerance = 0.05
+        // .common keeps it ticking while a menu (e.g. the right-click menu) is tracking.
+        RunLoop.main.add(timer, forMode: .common)
+        iconTimer = timer
+    }
+
+    private func updateIcon() {
+        let period = PopoverHeader.sharedPeriod
+        statusItem?.button?.image = CountdownIcon.image(
+            secondsRemaining: Period.secondsRemaining(period: period, at: .now),
+            period: period
+        )
     }
 
     func show() {
