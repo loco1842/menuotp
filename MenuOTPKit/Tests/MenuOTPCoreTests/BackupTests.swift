@@ -183,4 +183,28 @@ struct BackupTests {
         #expect(ImportSkipReason.backupPasswordNotEntered.errorDescription?.contains("password") == true)
         #expect(try Vault(store: store).accounts.isEmpty)
     }
+    @Test func backupAccountsWithUnsupportedDigitsOrPeriodAreSkippedByName() throws {
+        let secret = try Secret(base32: "JBSWY3DPEHPK3PXP")
+        let backupAccounts = [
+            Account(issuer: "Good", secret: secret, digits: 8, period: 300, addedAt: monday),
+            Account(issuer: "Seven", label: "alice", secret: secret, digits: 7, addedAt: monday),
+            Account(issuer: "Zero", secret: secret, period: 0, addedAt: monday),
+            Account(label: "Long", secret: secret, period: 301, addedAt: monday),
+        ]
+        let store = InMemoryVaultStore()
+        var vault = try Vault(store: store)
+
+        let summary = try vault.importAccounts(
+            from: [ImportInput(source: "vault.menuotpbackup", content: .backupAccounts(backupAccounts))],
+            at: friday
+        )
+
+        #expect(summary.added.map(\.issuer) == ["Good"])
+        #expect(summary.skipped == [
+            ImportSkip(source: "vault.menuotpbackup", name: "Seven (alice)", reason: .unsupportedBackupParameters),
+            ImportSkip(source: "vault.menuotpbackup", name: "Zero", reason: .unsupportedBackupParameters),
+            ImportSkip(source: "vault.menuotpbackup", name: "Long", reason: .unsupportedBackupParameters),
+        ])
+        #expect(try Vault(store: store).accounts.map(\.issuer) == ["Good"])
+    }
 }

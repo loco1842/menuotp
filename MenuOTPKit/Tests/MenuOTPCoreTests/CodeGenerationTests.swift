@@ -87,6 +87,16 @@ struct CodeGenerationTests {
         #expect(a.code(at: at(1200)).value == a.code(at: at(1259)).value)
         #expect(a.code(at: at(1259)).value != a.code(at: at(1260)).value)
     }
+
+    /// Defensive: Import skips such Accounts, but a damaged Vault must not crash the popover.
+    @Test(arguments: [(0, 30), (-1, 30), (12, 30), (6, 0), (6, -30)])
+    func unsupportedDigitsOrPeriodStillProduceACodeWithoutTrapping(digits: Int, period: Int) {
+        let code = account(.sha1, digits: digits, period: period).code(at: at(1234567890))
+
+        #expect(!code.value.isEmpty)
+        #expect(code.value.allSatisfy { $0.isNumber })
+        #expect(code.secondsRemaining >= 1)
+    }
 }
 
 @Suite("Period countdown")

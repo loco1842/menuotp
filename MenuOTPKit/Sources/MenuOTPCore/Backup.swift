@@ -149,4 +149,10 @@ extension Account {
         Account(issuer: issuer, label: label, displayName: displayName, link: link, secret: secret,
                 algorithm: algorithm, digits: digits, period: period, addedAt: addedAt)
     }
+
+    /// How the import summary names a skipped Account: "Main line (Label)", or the main line alone.
+    var summaryName: String? {
+        guard !mainLine.isEmpty else { return nil }
+        return secondLine.map { "\(mainLine) (\($0))" } ?? mainLine
+    }
 }

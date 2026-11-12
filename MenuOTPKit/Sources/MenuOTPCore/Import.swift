@@ -40,6 +40,9 @@ public enum ImportSkipReason: Equatable, Sendable, LocalizedError {
     case backup(BackupError)
     /// The Backup's password prompt was cancelled, so the file wasn't opened.
     case backupPasswordNotEntered
+    /// An Account in a Backup with a digit count other than 6 or 8, or a Period outside 1…300 seconds
+    /// (reported by name through `ImportSkip.name`).
+    case unsupportedBackupParameters
     /// The file couldn't be read as an image.
     case unreadableImage
     /// The image holds no readable QR code.
@@ -65,6 +68,7 @@ public enum ImportSkipReason: Equatable, Sendable, LocalizedError {
         switch self {
         case .backup(let error): error.errorDescription
         case .backupPasswordNotEntered: "The Backup’s password wasn’t entered."
+        case .unsupportedBackupParameters: "This Account’s digit count or Period isn’t supported."
         case .unreadableImage: "The file couldn’t be read as an image."
         case .noQRCode: "No readable QR code was found."
         case .unsupportedPayload: "The QR code isn’t an otpauth:// link."
@@ -146,12 +150,12 @@ enum ImportPayload {
         switch input.content {
         case .backup(let data, let password):
             do {
-                return Result(imported: try Backup.decode(data, password: password).map(\.importedCopy))
+                return backupResult(try Backup.decode(data, password: password), source: input.source)
             } catch {
                 return Result(skipped: [ImportSkip(source: input.source, reason: .backup(error))])
             }
         case .backupAccounts(let accounts):
-            return Result(imported: accounts.map(\.importedCopy))
+            return backupResult(accounts, source: input.source)
         case .failed(let reason):
             return Result(skipped: [ImportSkip(source: input.source, reason: reason)])
         case .payload(let text):
@@ -168,6 +172,20 @@ enum ImportPayload {
                 return Result(skipped: [ImportSkip(source: input.source, reason: .unsupportedPayload)])
             }
         }
+    }
+
+    /// A Backup's Accounts under new IDs, skipping any whose digits or Period can't produce Codes.
+    private static func backupResult(_ accounts: [Account], source: String) -> Result {
+        var result = Result()
+        for account in accounts {
+            if [6, 8].contains(account.digits), (1...300).contains(account.period) {
+                result.imported.append(account.importedCopy)
+            } else {
+                result.skipped.append(ImportSkip(source: source, name: account.summaryName,
+                                                 reason: .unsupportedBackupParameters))
+            }
+        }
+        return result
     }
 
     /// What kind of payload a string is, by its scheme.
