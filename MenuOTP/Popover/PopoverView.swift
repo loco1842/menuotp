@@ -7,13 +7,24 @@ struct PopoverView: View {
 
     @Environment(AppModel.self) private var model
     @Environment(StatusItemController.self) private var popover
+    @State private var query = ""
     @State private var selectedID: Account.ID?
+    @FocusState private var isFilterFocused: Bool
+
+    /// The Accounts the filter lets through, in Vault order.
+    private var visible: [Account] { model.accounts.matching(query) }
 
     var body: some View {
         // Ticks on whole seconds so Codes and rings change exactly at Period boundaries.
         TimelineView(.periodic(from: Date(timeIntervalSince1970: Date.now.timeIntervalSince1970.rounded(.down)), by: 1)) { context in
             VStack(spacing: 0) {
-                PopoverHeader(now: context.date)
+                PopoverHeader(now: context.date, filter: FilterField(
+                    query: $query,
+                    isFocused: $isFilterFocused,
+                    onMove: moveSelection,
+                    onSubmit: copySelected,
+                    onCancel: { popover.close() }
+                ))
                 Divider()
                 content(now: context.date)
                 Divider()
@@ -21,6 +32,21 @@ struct PopoverView: View {
             }
         }
         .frame(width: Self.size.width, height: Self.size.height)
+        // Esc closes even when the filter field isn't focused.
+        .onExitCommand { popover.close() }
+        // Every time the popover opens: start from a clear filter with the field focused.
+        .task(id: popover.openCount) {
+            query = ""
+            selectedID = visible.first?.id
+            // Drop and re-take focus: setting a FocusState to the value it already holds does nothing,
+            // and the field may still think it's focused from the last time the popover was open.
+            isFilterFocused = false
+            await Task.yield()
+            isFilterFocused = true
+        }
+        .onChange(of: query) {
+            selectedID = visible.first?.id
+        }
     }
 
     @ViewBuilder
@@ -29,16 +55,20 @@ struct PopoverView: View {
             VaultErrorView(message: error)
         } else if model.accounts.isEmpty {
             EmptyVaultView()
+        } else if visible.isEmpty {
+            Text("No matching Accounts")
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(spacing: 0) {
-                        ForEach(model.accounts) { account in
+                        ForEach(visible) { account in
                             AccountRow(
                                 account: account,
                                 code: account.code(at: now),
                                 isSelected: account.id == selectedID,
-                                onCopy: { copy(account, at: now) },
+                                onCopy: { copy(account) },
                                 onOpenLink: { popover.close() }
                             )
                             .id(account.id)
@@ -47,15 +77,25 @@ struct PopoverView: View {
                     .padding(.vertical, 4)
                 }
                 .onChange(of: selectedID) { _, id in
+                    // No anchor: scroll only as far as needed to bring the row into view.
                     if let id { proxy.scrollTo(id) }
                 }
             }
         }
     }
 
-    private func copy(_ account: Account, at now: Date) {
+    private func moveSelection(by offset: Int) {
+        selectedID = visible.map(\.id).selection(movingFrom: selectedID, by: offset)
+    }
+
+    private func copySelected() {
+        guard let account = visible.first(where: { $0.id == selectedID }) ?? visible.first else { return }
+        copy(account)
+    }
+
+    private func copy(_ account: Account) {
         selectedID = account.id
-        // Generate at the moment of the click, not the last tick.
+        // Generate at the moment of the copy, not the last tick.
         Clipboard.copy(account.code(at: .now))
         popover.close()
     }
