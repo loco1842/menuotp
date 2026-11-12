@@ -1,0 +1,152 @@
+import Foundation
+
+/// One thing handed to Import: a payload string decoded from somewhere (a QR in an image, the
+/// clipboard), or a note that its source yielded nothing usable (an unreadable image, no QR).
+public struct ImportInput: Equatable, Sendable {
+    /// Where the input came from, shown in the import summary (e.g. a file name).
+    public var source: String
+    public var content: Content
+
+    public enum Content: Equatable, Sendable {
+        /// A decoded payload: an `otpauth://` URI (or, from ticket 06, an `otpauth-migration://` export).
+        case payload(String)
+        /// The source produced no payload; reported in the summary as skipped.
+        case failed(ImportSkipReason)
+        // Ticket 08: `case backup(Data, password: String)`.
+    }
+
+    public init(source: String, content: Content) {
+        self.source = source
+        self.content = content
+    }
+
+    public init(source: String, payload: String) {
+        self.init(source: source, content: .payload(payload))
+    }
+
+    public init(source: String, failure: ImportSkipReason) {
+        self.init(source: source, content: .failed(failure))
+    }
+}
+
+/// Why an entry wasn't added. Grows as Import learns new sources.
+public enum ImportSkipReason: Equatable, Sendable, LocalizedError {
+    /// The file couldn't be read as an image.
+    case unreadableImage
+    /// The image holds no readable QR code.
+    case noQRCode
+    /// The payload isn't an `otpauth://` URI or any other format Import understands.
+    case unsupportedPayload
+    /// The payload is an `otpauth://` URI that can't become an Account (HOTP, invalid Secret, …).
+    case invalidURI(OTPAuthURIError)
+    // Ticket 06: `case hotpAccount` for HOTP entries of an `otpauth-migration://` export,
+    // reported by Issuer and Label through `ImportSkippedEntry.description`.
+
+    public var errorDescription: String? {
+        switch self {
+        case .unreadableImage: "The file couldn’t be read as an image."
+        case .noQRCode: "No readable QR code was found."
+        case .unsupportedPayload: "The QR code isn’t an otpauth:// link."
+        case .invalidURI(let error): error.errorDescription
+        }
+    }
+}
+
+/// An entry Import skipped, with where it came from and why.
+public struct ImportSkippedEntry: Equatable, Sendable {
+    /// The input's source, e.g. a file name.
+    public var source: String
+    /// What was skipped within the source, when the source holds several entries
+    /// (e.g. "GitHub (alice)" for an entry of a Google Authenticator export).
+    public var entry: String?
+    public var reason: ImportSkipReason
+
+    public init(source: String, entry: String? = nil, reason: ImportSkipReason) {
+        self.source = source
+        self.entry = entry
+        self.reason = reason
+    }
+}
+
+/// What an Import did: shown to the user after every Import.
+public struct ImportSummary: Equatable, Sendable {
+    /// The Accounts added, in the order they were appended.
+    public var added: [Account]
+    public var skipped: [ImportSkippedEntry]
+    /// How many of the added Accounts are Duplicates (of each other or of Accounts already in the Vault).
+    public var duplicateCount: Int
+
+    public init(added: [Account], skipped: [ImportSkippedEntry], duplicateCount: Int) {
+        self.added = added
+        self.skipped = skipped
+        self.duplicateCount = duplicateCount
+    }
+}
+
+extension Vault {
+    /// Imports every Account found in `inputs`, appending them after the existing Accounts in one save.
+    /// Import only ever appends: it never replaces, merges or removes an existing Account.
+    @discardableResult
+    public mutating func importAccounts(from inputs: [ImportInput], at date: Date) throws -> ImportSummary {
+        var drafts: [AccountDraft] = []
+        var skipped: [ImportSkippedEntry] = []
+        for input in inputs {
+            let result = ImportPayload.read(input)
+            drafts += result.drafts
+            skipped += result.skipped
+        }
+
+        let added = drafts.map { Account(draft: $0, addedAt: date) }
+        if !added.isEmpty { try commit(accounts + added) }
+
+        let duplicates = duplicateIDs
+        return ImportSummary(
+            added: added,
+            skipped: skipped,
+            duplicateCount: added.filter { duplicates.contains($0.id) }.count
+        )
+    }
+}
+
+/// Classifies one input and turns it into drafts and skipped entries.
+enum ImportPayload {
+    struct Result {
+        var drafts: [AccountDraft] = []
+        var skipped: [ImportSkippedEntry] = []
+    }
+
+    static func read(_ input: ImportInput) -> Result {
+        switch input.content {
+        case .failed(let reason):
+            return Result(skipped: [ImportSkippedEntry(source: input.source, reason: reason)])
+        case .payload(let text):
+            switch Kind(text) {
+            case .otpauth:
+                do {
+                    return Result(drafts: [try OTPAuthURI.parse(text)])
+                } catch {
+                    return Result(skipped: [ImportSkippedEntry(source: input.source, reason: .invalidURI(error))])
+                }
+            // Ticket 06: `case .migration:` parses the export into many drafts and skipped HOTP entries.
+            case .unsupported:
+                return Result(skipped: [ImportSkippedEntry(source: input.source, reason: .unsupportedPayload)])
+            }
+        }
+    }
+
+    /// What kind of payload a string is, by its scheme.
+    enum Kind {
+        case otpauth
+        // Ticket 06: `case migration` for `otpauth-migration://`.
+        case unsupported
+
+        init(_ text: String) {
+            let scheme = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            if scheme.hasPrefix("otpauth://") {
+                self = .otpauth
+            } else {
+                self = .unsupported
+            }
+        }
+    }
+}
