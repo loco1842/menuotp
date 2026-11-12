@@ -11,8 +11,14 @@ final class AppModel {
     /// Set when the Vault couldn't be loaded. Writes are then refused so a stored Vault is never overwritten.
     private(set) var loadError: String?
     private var vault: Vault?
+    /// Set when this unsigned build keeps the Vault in the login keychain; a Vault saved by a signed
+    /// build isn't visible here.
+    let storageNotice: String?
 
     init(store: any VaultStore = KeychainVaultStore.app()) {
+        storageNotice = (store as? AppVaultStore)?.usesLoginKeychainFallback == true
+            ? "This build isn’t signed, so it uses the login keychain. Accounts saved by a signed MenuOTP build aren’t shown here."
+            : nil
         do {
             let vault = try Vault(store: store)
             self.vault = vault

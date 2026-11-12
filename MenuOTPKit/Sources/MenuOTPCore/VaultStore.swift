@@ -26,8 +26,9 @@ public struct MigratingVaultStore<Current: VaultStore, Legacy: RemovableVaultSto
 
     public func load() throws -> Data? {
         if let data = try current.load() {
-            // A leftover old copy (an earlier removal failed) is stale: the new store is the Vault.
-            try? legacy.delete()
+            // An identical leftover (an earlier removal failed) is safe to remove. A different one may
+            // hold Accounts saved elsewhere after the move (e.g. by an unsigned build), so keep it.
+            if (try? legacy.load()) == data { try? legacy.delete() }
             return data
         }
         guard let data = try legacy.load() else { return nil }

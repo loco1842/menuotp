@@ -81,6 +81,8 @@ final class StatusItemController {
     /// since the popover itself is gone by then.
     func closeAfterCopy() {
         close()
+        // show() activated MenuOTP to take keyboard focus; hand it back to the app the Code is pasted into.
+        NSApp.deactivate()
         guard let button = statusItem?.button, let buttonWindow = button.window else { return }
         copiedBubble.show(below: buttonWindow.convertToScreen(button.convert(button.bounds, to: nil)))
     }

@@ -8,7 +8,7 @@ enum ManageTab: Hashable {
 }
 
 /// What the popover asks the Manage window to do when it opens it.
-enum ManageRequest {
+enum ManageRequest: Equatable {
     case add(AddAction)
     case edit(Account.ID)
 }
@@ -18,10 +18,8 @@ enum ManageRequest {
 @Observable
 final class ManageNavigation {
     var tab: ManageTab = .accounts
-    /// An Add action requested from outside the window (the popover's + menu); run once, then cleared.
-    var pendingAdd: AddAction?
-    /// An Account to select for editing, requested from the popover; applied once, then cleared.
-    var pendingEdit: Account.ID?
+    /// A request from the popover (Add action or Edit); handled once by the window, then cleared.
+    var pendingRequest: ManageRequest?
 }
 
 /// Owns the Manage window, created on first use and reused afterwards.
@@ -48,18 +46,11 @@ final class ManageWindowController {
         showWindow()
     }
 
-    /// Shows the Accounts tab and starts an Add action there.
-    func show(adding action: AddAction) {
+    /// Shows the Accounts tab and handles `request` there (start an Add action, or select an Account to edit).
+    func show(_ request: ManageRequest) {
         navigation.tab = .accounts
         showWindow()
-        navigation.pendingAdd = action
-    }
-
-    /// Shows the Accounts tab with `id` selected, so its edit form is open.
-    func show(editing id: Account.ID) {
-        navigation.tab = .accounts
-        showWindow()
-        navigation.pendingEdit = id
+        navigation.pendingRequest = request
     }
 
     private func showWindow() {

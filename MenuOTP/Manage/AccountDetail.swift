@@ -79,14 +79,14 @@ private struct AccountEditForm: View {
         .onChange(of: link) { scheduleSave() }
         .onDisappear(perform: flushPendingSave)
         .confirmationDialog(
-            "Delete “\(account.mainLine)”?",
+            DeleteConfirmation.title("Delete", account),
             isPresented: $confirmsDelete,
             titleVisibility: .visible
         ) {
             Button("Delete", role: .destructive, action: delete)
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("You will lose access to its Codes unless you have another copy.")
+            Text(DeleteConfirmation.warning)
         }
     }
 

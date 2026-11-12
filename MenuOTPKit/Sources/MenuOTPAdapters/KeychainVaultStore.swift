@@ -8,7 +8,7 @@ import Security
 /// is enforced: the item is readable only while the Mac is unlocked and is never restored to another
 /// Mac from a backup or Migration Assistant. That keychain needs the `keychain-access-groups`
 /// entitlement, so it only works in a build signed with the Personal Team; an unsigned build gets
-/// `errSecMissingEntitlement` (-34018) and the app reports that the Vault couldn't be loaded.
+/// `errSecMissingEntitlement` (-34018) and `AppVaultStore` uses the login keychain instead.
 ///
 /// Earlier builds kept the item in the file-based login keychain, where that attribute isn't
 /// enforced (Apple TN3137). `KeychainVaultStore.app()` moves it out of there on first load.
@@ -111,29 +111,39 @@ public struct KeychainVaultStore: RemovableVaultStore {
 /// Vault in the data protection keychain, moving it out of the login keychain on first load.
 /// An unsigned or ad-hoc-signed build can't reach that keychain (`errSecMissingEntitlement`), so it
 /// keeps the Vault in the login keychain instead, where "this device only" isn't enforced (ADR-0001).
-/// Signing the app later moves that Vault across automatically.
+/// Which one is used is decided once, when the store is created.
 public struct AppVaultStore: VaultStore {
-    private let signed = MigratingVaultStore(
-        current: KeychainVaultStore(location: .dataProtection),
-        legacy: KeychainVaultStore(location: .loginKeychain)
-    )
-    private let unsigned = KeychainVaultStore(location: .loginKeychain)
+    /// True when this build can't reach the data protection keychain and uses the login keychain.
+    public let usesLoginKeychainFallback: Bool
+    private let store: any VaultStore
 
-    public init() {}
-
-    public func load() throws -> Data? {
-        do {
-            return try signed.load()
-        } catch let error as KeychainVaultStore.KeychainError where error.status == errSecMissingEntitlement {
-            return try unsigned.load()
+    public init() {
+        if KeychainVaultStore.dataProtectionKeychainIsAvailable() {
+            usesLoginKeychainFallback = false
+            store = MigratingVaultStore(
+                current: KeychainVaultStore(location: .dataProtection),
+                legacy: KeychainVaultStore(location: .loginKeychain)
+            )
+        } else {
+            usesLoginKeychainFallback = true
+            store = KeychainVaultStore(location: .loginKeychain)
         }
     }
 
-    public func save(_ data: Data) throws {
-        do {
-            try signed.save(data)
-        } catch let error as KeychainVaultStore.KeychainError where error.status == errSecMissingEntitlement {
-            try unsigned.save(data)
-        }
+    public func load() throws -> Data? { try store.load() }
+    public func save(_ data: Data) throws { try store.save(data) }
+}
+
+extension KeychainVaultStore {
+    /// Whether this build is entitled to the data protection keychain: an unentitled build gets
+    /// `errSecMissingEntitlement` even for a lookup that matches nothing.
+    static func dataProtectionKeychainIsAvailable() -> Bool {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: "\(defaultService).probe",
+            kSecUseDataProtectionKeychain as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne,
+        ]
+        return SecItemCopyMatching(query as CFDictionary, nil) != errSecMissingEntitlement
     }
 }

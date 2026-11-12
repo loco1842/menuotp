@@ -24,6 +24,8 @@ struct ManageWindow: View {
     @Environment(ManageNavigation.self) private var navigation
     @Environment(ScreenScanner.self) private var screenScanner
     @State private var sheet: ManageSheet?
+    /// A sheet to present once the current one has finished dismissing (Paste URI → review form).
+    @State private var nextSheet: ManageSheet?
     @State private var selection: Account.ID?
 
     var body: some View {
@@ -47,10 +49,18 @@ struct ManageWindow: View {
                 .disabled(model.accounts.isEmpty)
             }
         }
-        .sheet(item: $sheet) { sheet in
+        .sheet(item: $sheet, onDismiss: {
+            if let next = nextSheet {
+                nextSheet = nil
+                sheet = next
+            }
+        }) { sheet in
             switch sheet {
             case .pasteURI:
-                PasteURISheet { draft in self.sheet = .accountForm(AccountFormRequest(draft: draft)) }
+                PasteURISheet { draft in
+                    nextSheet = .accountForm(AccountFormRequest(draft: draft))
+                    self.sheet = nil
+                }
             case .accountForm(let request):
                 AccountFormSheet(request: request) { added in selection = added.id }
                     .environment(model)
@@ -62,16 +72,14 @@ struct ManageWindow: View {
             }
         }
         .frame(minWidth: 720, minHeight: 480)
-        // An Add action chosen from the popover's + menu.
-        .onChange(of: navigation.pendingEdit, initial: true) { _, id in
-            guard let id else { return }
-            navigation.pendingEdit = nil
-            selection = id
-        }
-        .onChange(of: navigation.pendingAdd, initial: true) { _, action in
-            guard let action else { return }
-            navigation.pendingAdd = nil
-            addFlow.perform(action)
+        // A request from the popover: an Add action from its + menu, or Edit… on a row.
+        .onChange(of: navigation.pendingRequest, initial: true) { _, request in
+            guard let request else { return }
+            navigation.pendingRequest = nil
+            switch request {
+            case .add(let action): addFlow.perform(action)
+            case .edit(let id): selection = id
+            }
         }
     }
 

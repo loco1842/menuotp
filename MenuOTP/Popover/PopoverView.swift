@@ -99,15 +99,22 @@ struct PopoverView: View {
         guard draggedID != targetID,
               let from = ids.firstIndex(of: draggedID),
               let to = ids.firstIndex(of: targetID) else { return }
-        try? model.move(fromOffsets: IndexSet(integer: from), toOffset: from < to ? to + 1 : to)
+        do {
+            try model.move(fromOffsets: IndexSet(integer: from), toOffset: from < to ? to + 1 : to)
+        } catch {
+            let alert = NSAlert()
+            alert.messageText = "Couldn’t save the new order"
+            alert.informativeText = error.localizedDescription
+            alert.runModal()
+        }
     }
 
     /// Asks before removing, as in the Manage window: the Account's Codes are lost.
     private func remove(_ account: Account) {
         popover.close()
         let alert = NSAlert()
-        alert.messageText = "Remove “\(account.mainLine)”?"
-        alert.informativeText = "You will lose access to its Codes unless you have another copy."
+        alert.messageText = DeleteConfirmation.title("Remove", account)
+        alert.informativeText = DeleteConfirmation.warning
         alert.alertStyle = .warning
         alert.addButton(withTitle: "Remove").hasDestructiveAction = true
         alert.addButton(withTitle: "Cancel")

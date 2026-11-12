@@ -11,11 +11,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
     private(set) lazy var statusItem: StatusItemController = StatusItemController(model: model) { [weak self] action in
         guard let self else { return }
-        switch action {
-        case .add(let addAction): self.manageWindow.show(adding: addAction)
-        case .edit(let id): self.manageWindow.show(editing: id)
-        case nil: self.manageWindow.show()
-        }
+        if let action { self.manageWindow.show(action) } else { self.manageWindow.show() }
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {

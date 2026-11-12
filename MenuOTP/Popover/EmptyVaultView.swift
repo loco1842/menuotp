@@ -3,6 +3,7 @@ import SwiftUI
 /// Shown in the popover when the Vault has no Accounts.
 struct EmptyVaultView: View {
     @Environment(StatusItemController.self) private var popover
+    @Environment(AppModel.self) private var model
 
     var body: some View {
         VStack(spacing: 12) {
@@ -15,6 +16,13 @@ struct EmptyVaultView: View {
                 popover.openManage()
             }
             .buttonStyle(.borderedProminent)
+            if let notice = model.storageNotice {
+                Text(notice)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 24)
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }

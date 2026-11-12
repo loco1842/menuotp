@@ -38,13 +38,23 @@ struct MigratingVaultStoreTests {
         #expect(try current.load() == old)
     }
 
-    @Test func prefersTheNewStoreAndRemovesALeftoverOldCopy() throws {
+    @Test func prefersTheNewStoreAndRemovesALeftoverIdenticalOldCopy() throws {
+        let current = InMemoryVaultStore(data: new)
+        let legacy = InMemoryVaultStore(data: new)
+        let store = MigratingVaultStore(current: current, legacy: legacy)
+
+        #expect(try store.load() == new)
+        #expect(try legacy.load() == nil)
+    }
+
+    @Test func keepsAnOldCopyThatDiffersFromTheNewStore() throws {
+        // e.g. an unsigned build saved Accounts to the old store after the Vault had moved.
         let current = InMemoryVaultStore(data: new)
         let legacy = InMemoryVaultStore(data: old)
         let store = MigratingVaultStore(current: current, legacy: legacy)
 
         #expect(try store.load() == new)
-        #expect(try legacy.load() == nil)
+        #expect(try legacy.load() == old)
     }
 
     @Test func loadsNothingWhenNeitherStoreHasAVault() throws {

@@ -10,6 +10,8 @@ final class CopiedBubble {
 
     private var panel: NSPanel?
     private var hideTask: Task<Void, Never>?
+    /// Bumped on every show, so a fade that started before it doesn't hide the new bubble.
+    private var generation = 0
 
     /// Shows the bubble centred under `anchor`, a rect in screen coordinates.
     func show(below anchor: CGRect) {
@@ -17,7 +19,12 @@ final class CopiedBubble {
         self.panel = panel
         let origin = CGPoint(x: anchor.midX - Self.size.width / 2, y: anchor.minY - Self.size.height - 6)
         panel.setFrame(CGRect(origin: origin, size: Self.size), display: true)
-        panel.alphaValue = 1
+        generation += 1
+        // Through the animator with no duration, so it replaces any fade still in flight.
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0
+            panel.animator().alphaValue = 1
+        }
         panel.orderFrontRegardless()
 
         hideTask?.cancel()
@@ -30,11 +37,15 @@ final class CopiedBubble {
 
     private func fadeOut() {
         guard let panel else { return }
+        let fadingGeneration = generation
         NSAnimationContext.runAnimationGroup { context in
             context.duration = 0.25
             panel.animator().alphaValue = 0
-        } completionHandler: {
-            Task { @MainActor in panel.orderOut(nil) }
+        } completionHandler: { [weak self] in
+            Task { @MainActor in
+                guard self?.generation == fadingGeneration else { return }
+                panel.orderOut(nil)
+            }
         }
     }
 
