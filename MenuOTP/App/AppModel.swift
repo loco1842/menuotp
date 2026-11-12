@@ -12,7 +12,7 @@ final class AppModel {
     private(set) var loadError: String?
     private var vault: Vault?
 
-    init(store: any VaultStore = KeychainVaultStore()) {
+    init(store: any VaultStore = KeychainVaultStore.app()) {
         do {
             let vault = try Vault(store: store)
             self.vault = vault

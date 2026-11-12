@@ -26,4 +26,4 @@ xcodebuild -project MenuOTP.xcodeproj -scheme MenuOTP -derivedDataPath DerivedDa
 
 ## Running it yourself
 
-Open `MenuOTP.xcodeproj` and pick your Personal Team under target ▸ Signing & Capabilities (`DEVELOPMENT_TEAM` is left empty on purpose). Then Run. A stable signing identity keeps Keychain access prompts rare (ADR-0001).
+Open `MenuOTP.xcodeproj` and pick your Personal Team under target ▸ Signing & Capabilities (`DEVELOPMENT_TEAM` is left empty on purpose). Then Run. Signing is required: the Vault lives in the data protection keychain, which needs the `keychain-access-groups` entitlement in `MenuOTP.entitlements`, so an unsigned build can't load the Vault (ADR-0001).

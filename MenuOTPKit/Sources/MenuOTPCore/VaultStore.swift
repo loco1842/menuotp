@@ -7,13 +7,66 @@ public protocol VaultStore: Sendable {
     func save(_ data: Data) throws
 }
 
+/// A VaultStore whose blob can also be removed: the old location the Vault is moved out of.
+public protocol RemovableVaultStore: VaultStore {
+    /// Removes the saved blob; does nothing if there is none.
+    func delete() throws
+}
+
+/// Moves the Vault from an old store to a new one the first time it's loaded, then uses only the new
+/// store. The old copy is removed only after the new store has it, so a failed move loses nothing.
+public struct MigratingVaultStore<Current: VaultStore, Legacy: RemovableVaultStore>: VaultStore {
+    public let current: Current
+    public let legacy: Legacy
+
+    public init(current: Current, legacy: Legacy) {
+        self.current = current
+        self.legacy = legacy
+    }
+
+    public func load() throws -> Data? {
+        if let data = try current.load() {
+            // A leftover old copy (an earlier removal failed) is stale: the new store is the Vault.
+            try? legacy.delete()
+            return data
+        }
+        guard let data = try legacy.load() else { return nil }
+        try current.save(data)
+        // If removal fails the old copy is retried on the next load; the Vault itself is safe.
+        try? legacy.delete()
+        return data
+    }
+
+    public func save(_ data: Data) throws {
+        try current.save(data)
+    }
+}
+
 /// A VaultStore that keeps the blob in memory, for tests and previews.
-public final class InMemoryVaultStore: VaultStore, @unchecked Sendable {
+public final class InMemoryVaultStore: RemovableVaultStore, @unchecked Sendable {
     private let lock = NSLock()
     private var data: Data?
     private var _failNextSave = false
+    private var _failNextDelete = false
 
     public struct SaveFailed: Error {}
+    public struct DeleteFailed: Error {}
+
+    /// When set, the next `delete` throws and keeps the blob.
+    public var failNextDelete: Bool {
+        get { lock.withLock { _failNextDelete } }
+        set { lock.withLock { _failNextDelete = newValue } }
+    }
+
+    public func delete() throws {
+        try lock.withLock {
+            if _failNextDelete {
+                _failNextDelete = false
+                throw DeleteFailed()
+            }
+            data = nil
+        }
+    }
 
     public init(data: Data? = nil) {
         self.data = data
