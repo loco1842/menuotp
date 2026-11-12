@@ -28,6 +28,14 @@ struct AccountRow: View {
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
+                if let link = account.link {
+                    // Just the site, so the row stays one glance wide; the full Link opens from the icon.
+                    Text(link.host() ?? link.absoluteString)
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
             }
             Spacer(minLength: 6)
             if isCopied {
