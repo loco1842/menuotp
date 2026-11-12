@@ -9,4 +9,9 @@ enum Clipboard {
         pasteboard.clearContents()
         pasteboard.setString(code.value, forType: .string)
     }
+
+    /// The clipboard's text, if it holds any (read by Paste URI).
+    static func string() -> String? {
+        NSPasteboard.general.string(forType: .string)
+    }
 }
