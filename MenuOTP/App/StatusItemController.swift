@@ -31,6 +31,8 @@ final class StatusItemController {
             button.image = NSImage(systemSymbolName: "lock.rotation", accessibilityDescription: "MenuOTP")
             button.target = self
             button.action = #selector(statusItemClicked)
+            // Right-click opens the context menu (Manage…, Quit) instead of the popover.
+            button.sendAction(on: [.leftMouseUp, .rightMouseUp])
         }
         statusItem = item
     }
@@ -75,7 +77,30 @@ final class StatusItemController {
     }
 
     @objc private func statusItemClicked() {
-        toggle()
+        let event = NSApp.currentEvent
+        let isContextClick = event?.type == .rightMouseUp
+            || (event?.type == .leftMouseUp && event?.modifierFlags.contains(.control) == true)
+        if isContextClick {
+            showContextMenu()
+        } else {
+            toggle()
+        }
+    }
+
+    private func showContextMenu() {
+        guard let button = statusItem?.button else { return }
+        close()
+        let menu = NSMenu()
+        let manage = NSMenuItem(title: "Manage…", action: #selector(manageChosen), keyEquivalent: "")
+        manage.target = self
+        menu.addItem(manage)
+        menu.addItem(.separator())
+        menu.addItem(NSMenuItem(title: "Quit MenuOTP", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.height + 4), in: button)
+    }
+
+    @objc private func manageChosen() {
+        openManage()
     }
 
     private func makePopover() -> NSPopover {

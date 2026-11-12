@@ -1,7 +1,7 @@
-import AppKit
 import SwiftUI
 
-/// Popover footer: the + Add menu, Manage… and Quit.
+/// Popover footer: the + Add menu on the left, Manage on the right. Quit lives in the menubar
+/// icon's right-click menu.
 struct PopoverFooter: View {
     @Environment(StatusItemController.self) private var popover
 
@@ -13,11 +13,14 @@ struct PopoverFooter: View {
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
             .fixedSize()
-            Button("Manage…") {
-                popover.openManage()
-            }
             Spacer()
-            Button("Quit") { NSApp.terminate(nil) }
+            Button {
+                popover.openManage()
+            } label: {
+                Image(systemName: "gearshape")
+            }
+            .help("Manage Accounts and Settings")
+            .accessibilityLabel("Manage")
         }
         .buttonStyle(.borderless)
         .padding(.horizontal, 12)
