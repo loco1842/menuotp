@@ -1,11 +1,24 @@
 import AppKit
+import Observation
 import SwiftUI
+
+enum ManageTab: Hashable {
+    case accounts, settings
+}
+
+/// Which Manage tab is showing, so ⌘, (Settings…) can switch to the Settings tab.
+@MainActor
+@Observable
+final class ManageNavigation {
+    var tab: ManageTab = .accounts
+}
 
 /// Owns the Manage window, created on first use and reused afterwards.
 @MainActor
 final class ManageWindowController {
     private let model: AppModel
     private var window: NSWindow?
+    private let navigation = ManageNavigation()
     private lazy var screenScanner = ScreenScanner(
         closePopover: closePopover,
         hideManage: { [weak self] in self?.window?.orderOut(nil) },
@@ -18,7 +31,9 @@ final class ManageWindowController {
         self.closePopover = closePopover
     }
 
-    func show() {
+    /// Shows the window on `tab`, or on whichever tab it was left on.
+    func show(tab: ManageTab? = nil) {
+        if let tab { navigation.tab = tab }
         let window = window ?? makeWindow()
         self.window = window
         NSApp.activate(ignoringOtherApps: true)
@@ -27,7 +42,7 @@ final class ManageWindowController {
 
     private func makeWindow() -> NSWindow {
         let window = NSWindow(contentViewController: NSHostingController(
-            rootView: ManageWindow().environment(model).environment(screenScanner)
+            rootView: ManageWindow().environment(model).environment(navigation).environment(screenScanner)
         ))
         window.title = "MenuOTP"
         window.styleMask = [.titled, .closable, .miniaturizable, .resizable]

@@ -1,5 +1,7 @@
 import AppKit
 import MenuOTPAdapters
+import MenuOTPCore
+import os
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -14,5 +16,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         statusItem.install()
         GlobalHotkey.onOpenPopover { [weak self] in self?.statusItem.show() }
+        applyLaunchAtLoginDefault()
+    }
+
+    /// Launch at login is on by default: registered on first launch only, so a later opt-out sticks.
+    private func applyLaunchAtLoginDefault() {
+        do {
+            try LaunchAtLogin(service: MainAppLoginItem(), preferences: Preferences()).applyDefaultOnFirstLaunch()
+        } catch {
+            Logger(subsystem: "dev.loco.menuotp", category: "launch-at-login")
+                .error("Couldn’t register the login item: \(error.localizedDescription, privacy: .public)")
+        }
     }
 }

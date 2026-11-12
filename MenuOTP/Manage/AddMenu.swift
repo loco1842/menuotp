@@ -31,20 +31,24 @@ struct AddMenu: View {
         .help("Add an Account")
     }
 
-    /// Picks one or more images, decodes their QR codes off the main actor, imports every payload,
-    /// and shows the import summary.
+    /// Picks one or more images or Backups, decodes the images' QR codes off the main actor, asks
+    /// for each Backup's password, imports everything, and shows the import summary.
     private func importFromFiles() async {
         let panel = NSOpenPanel()
         panel.title = "Import from Files"
         panel.prompt = "Import"
-        panel.message = "Choose images of otpauth:// QR codes. You can select several."
+        panel.message = "Choose images of otpauth:// QR codes or MenuOTP Backups. You can select several."
         panel.allowsMultipleSelection = true
         panel.canChooseDirectories = false
-        panel.allowedContentTypes = [.image]
+        panel.allowedContentTypes = [.image, .menuOTPBackup]
         guard panel.runModal() == .OK, !panel.urls.isEmpty else { return }
 
-        let urls = panel.urls
-        let inputs = await Task.detached { QRCodeDecoder.importInputs(fromImagesAt: urls) }.value
+        let isBackup = { (url: URL) in url.pathExtension.lowercased() == Backup.fileExtension }
+        let urls = panel.urls.filter { !isBackup($0) }
+        let backupInputs = await BackupPasswordPrompt.inputs(forBackupsAt: panel.urls.filter(isBackup))
+        let imageInputs = await Task.detached { QRCodeDecoder.importInputs(fromImagesAt: urls) }.value
+        let inputs = imageInputs + backupInputs
+        guard !inputs.isEmpty else { return }
         do {
             sheet = .importSummary(ImportReport(summary: try model.importAccounts(from: inputs)))
         } catch {
