@@ -22,6 +22,17 @@ final class AppModel {
         }
     }
 
+    /// A Manage-window edit still waiting for its debounced save; saved on quit so it isn't lost.
+    private var pendingEdit: (() -> Void)?
+
+    func setPendingEdit(_ save: (() -> Void)?) { pendingEdit = save }
+
+    func savePendingEdit() {
+        let save = pendingEdit
+        pendingEdit = nil
+        save?()
+    }
+
     struct VaultUnavailable: LocalizedError {
         var errorDescription: String? { "The Vault couldn’t be loaded, so changes can’t be saved." }
     }

@@ -22,6 +22,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Quitting before the clear delay must not leave a Code on the clipboard.
     func applicationWillTerminate(_ notification: Notification) {
         Clipboard.clearIfStillOurs()
+        model.savePendingEdit()
     }
 
     /// Launch at login is on by default: registered on first launch only, so a later opt-out sticks.

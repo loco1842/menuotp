@@ -18,4 +18,4 @@
 
 Implemented on integration branch `menuotp-v1` (merge `9a4940b`; code-review fixes merged in `41278b9`). Ticked boxes are verified by `swift test --package-path MenuOTPKit` or the build; unticked boxes are built but need checking by hand in the signed app.
 
-**Manual checks:** Sidebar letter icon/lines/Duplicate badge and drag-reorder reflected in popover; edit form masked Secret, read-only parameters, added date; Delete confirmation. Edits save debounced (500 ms) since review fix.
+**Manual checks:** Sidebar letter icon/lines/Duplicate badge and drag-reorder reflected in popover; edit form masked Secret, read-only parameters, added date; Delete confirmation. Edits save debounced (500 ms) since the review fix; a pending edit is also saved on quit (`applicationWillTerminate`) — check that an edit typed right before Quit survives.

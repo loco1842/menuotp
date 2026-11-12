@@ -93,6 +93,9 @@ private struct AccountEditForm: View {
     /// Saves once typing pauses, so each keystroke doesn't rewrite the Vault in the Keychain.
     private func scheduleSave() {
         pendingSave?.cancel()
+        // Also hand the model a snapshot of this edit, so quitting before the delay still saves it.
+        let id = account.id, metadata = currentMetadata
+        model.setPendingEdit { [model] in try? model.editMetadata(of: id, to: metadata) }
         pendingSave = Task {
             try? await Task.sleep(for: Self.saveDelay)
             guard !Task.isCancelled else { return }
@@ -109,14 +112,19 @@ private struct AccountEditForm: View {
         save()
     }
 
-    /// Saves the edited fields. While the Link is invalid, the stored Link is kept.
-    private func save() {
-        let metadata = AccountMetadata(
+    /// The edited fields. While the Link is invalid, the stored Link is kept.
+    private var currentMetadata: AccountMetadata {
+        AccountMetadata(
             displayName: displayName,
             issuer: issuer,
             label: label,
             link: linkProblem == nil ? LinkText(link).url : account.link
         )
+    }
+
+    private func save() {
+        model.setPendingEdit(nil)
+        let metadata = currentMetadata
         do {
             try model.editMetadata(of: account.id, to: metadata)
             saveError = nil
@@ -128,6 +136,7 @@ private struct AccountEditForm: View {
     private func delete() {
         pendingSave?.cancel()
         pendingSave = nil
+        model.setPendingEdit(nil)
         do {
             try model.delete(account.id)
         } catch {

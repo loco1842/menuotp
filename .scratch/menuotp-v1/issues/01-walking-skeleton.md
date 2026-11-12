@@ -36,4 +36,4 @@ The popover follows prototype variant A (branch `prototype/menubar-ui`). The Man
 
 Implemented on integration branch `menuotp-v1` (merge `e8941d0`; code-review fixes merged in `41278b9`). Ticked boxes are verified by `swift test --package-path MenuOTPKit` or the build; unticked boxes are built but need checking by hand in the signed app.
 
-**Manual checks:** Personal Team signing; Vault survives quit/relaunch; popover 340x480 layout, shared + per-Period rings, live roll-over and red last 5s; click copies without space and closes; Link button on hover opens browser; empty state + footer; Enter manually form. No-network verified by source grep only.
+**Manual checks:** Personal Team signing; Vault survives quit/relaunch; popover 340x480 layout, shared + per-Period rings, live roll-over and red last 5s; click copies without space and closes; Link button on hover opens browser; empty state + footer; Enter manually form. No-network verified by grepping app, package and KeyboardShortcuts sources for URLSession/NWConnection/URLRequest/CFNetwork (clean).
