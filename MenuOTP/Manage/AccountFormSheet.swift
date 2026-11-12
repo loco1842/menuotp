@@ -46,7 +46,7 @@ extension AccountFormRequest {
     }
 }
 
-/// The Add/review sheet: Display Name, Issuer, Label, Link, Secret (live Base32 validation),
+/// The Add/review sheet: Display Name, Issuer, Label, Link, Secret (masked, live Base32 validation),
 /// and a collapsed Advanced section defaulting to SHA-1 / 6 / 30s.
 struct AccountFormSheet: View {
     @Environment(AppModel.self) private var model
@@ -100,8 +100,8 @@ struct AccountFormSheet: View {
                     }
                 }
                 Section {
-                    TextField("Secret", text: $form.secret, prompt: Text("Base32, e.g. JBSW Y3DP EHPK 3PXP"))
-                        .font(.body.monospaced())
+                    // Masked, even when pre-filled from a URI or scan: the Secret is never shown in clear.
+                    SecureField("Secret", text: $form.secret, prompt: Text("Base32, e.g. JBSW Y3DP EHPK 3PXP"))
                         .autocorrectionDisabled()
                     if let secretProblem {
                         Text(secretProblem).font(.caption).foregroundStyle(.red)
