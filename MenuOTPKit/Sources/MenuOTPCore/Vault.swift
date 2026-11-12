@@ -1,0 +1,78 @@
+import Foundation
+
+public enum VaultError: Error, Equatable, Sendable {
+    /// The stored blob isn't a Vault this version can read.
+    case unreadable
+    /// The stored blob was written by a newer format version.
+    case unsupportedVersion(Int)
+}
+
+/// Every Account the app holds, in order. Every change is saved through the store straight away;
+/// if saving fails, the change is not applied.
+public struct Vault: Sendable {
+    public private(set) var accounts: [Account]
+    private let store: any VaultStore
+
+    /// Loads the Vault from `store`; an empty store gives an empty Vault.
+    public init(store: any VaultStore) throws {
+        self.store = store
+        if let data = try store.load() {
+            accounts = try VaultFormat.decode(data)
+        } else {
+            accounts = []
+        }
+    }
+
+    /// Appends a new Account made from `draft`, added at `date`.
+    @discardableResult
+    public mutating func add(_ draft: AccountDraft, at date: Date) throws -> Account {
+        let account = Account(
+            issuer: draft.issuer,
+            label: draft.label,
+            displayName: draft.displayName,
+            link: draft.link,
+            secret: draft.secret,
+            algorithm: draft.algorithm,
+            digits: draft.digits,
+            period: draft.period,
+            addedAt: date
+        )
+        try commit(accounts + [account])
+        return account
+    }
+
+    private mutating func commit(_ updated: [Account]) throws {
+        try store.save(try VaultFormat.encode(updated))
+        accounts = updated
+    }
+}
+
+/// The versioned JSON document the Vault is stored as.
+enum VaultFormat {
+    static let currentVersion = 1
+
+    private struct Envelope: Codable {
+        var version: Int
+        var accounts: [Account]
+    }
+
+    private struct VersionOnly: Decodable {
+        var version: Int
+    }
+
+    static func encode(_ accounts: [Account]) throws -> Data {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .secondsSince1970
+        encoder.outputFormatting = [.sortedKeys]
+        return try encoder.encode(Envelope(version: currentVersion, accounts: accounts))
+    }
+
+    static func decode(_ data: Data) throws -> [Account] {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .secondsSince1970
+        guard let header = try? decoder.decode(VersionOnly.self, from: data) else { throw VaultError.unreadable }
+        guard header.version == currentVersion else { throw VaultError.unsupportedVersion(header.version) }
+        guard let envelope = try? decoder.decode(Envelope.self, from: data) else { throw VaultError.unreadable }
+        return envelope.accounts
+    }
+}

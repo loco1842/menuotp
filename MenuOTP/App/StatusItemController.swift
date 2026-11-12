@@ -1,0 +1,73 @@
+import AppKit
+import Observation
+import SwiftUI
+
+/// Owns the menubar icon and the popover. `show()`, `close()` and `toggle()` are the only ways
+/// the popover opens or closes: the icon calls `toggle()`, the global hotkey (ticket 03) calls `show()`,
+/// and the popover view calls `close()` after copying a Code.
+@MainActor
+@Observable
+final class StatusItemController {
+    @ObservationIgnored private let model: AppModel
+    @ObservationIgnored private let onOpenManage: () -> Void
+    @ObservationIgnored private var statusItem: NSStatusItem?
+    @ObservationIgnored private lazy var popover: NSPopover = makePopover()
+
+    init(model: AppModel, onOpenManage: @escaping () -> Void) {
+        self.model = model
+        self.onOpenManage = onOpenManage
+    }
+
+    var isShown: Bool { popover.isShown }
+
+    func install() {
+        guard statusItem == nil else { return }
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        if let button = item.button {
+            // A static icon only; never a Code (story 16).
+            button.image = NSImage(systemSymbolName: "lock.rotation", accessibilityDescription: "MenuOTP")
+            button.target = self
+            button.action = #selector(statusItemClicked)
+        }
+        statusItem = item
+    }
+
+    func show() {
+        guard let button = statusItem?.button, !popover.isShown else { return }
+        // The app has no Dock icon, so it must activate itself for the popover to take keyboard focus.
+        NSApp.activate(ignoringOtherApps: true)
+        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        popover.contentViewController?.view.window?.makeKey()
+    }
+
+    func close() {
+        popover.performClose(nil)
+    }
+
+    func toggle() {
+        popover.isShown ? close() : show()
+    }
+
+    /// Closes the popover and brings up the Manage window.
+    func openManage() {
+        close()
+        onOpenManage()
+    }
+
+    @objc private func statusItemClicked() {
+        toggle()
+    }
+
+    private func makePopover() -> NSPopover {
+        let popover = NSPopover()
+        popover.behavior = .transient
+        popover.animates = false
+        popover.contentSize = PopoverView.size
+        popover.contentViewController = NSHostingController(
+            rootView: PopoverView()
+                .environment(model)
+                .environment(self)
+        )
+        return popover
+    }
+}

@@ -1,0 +1,14 @@
+import AppKit
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    let model = AppModel()
+    private(set) lazy var manageWindow = ManageWindowController(model: model)
+    private(set) lazy var statusItem = StatusItemController(model: model) { [weak self] in
+        self?.manageWindow.show()
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        statusItem.install()
+    }
+}
