@@ -21,6 +21,9 @@ public struct Code: Hashable, Sendable {
 
 /// Period arithmetic shared by every Account and the popover's shared ring (T0 = 0).
 public enum Period {
+    /// The Period most Accounts use; the popover header's ring and the menubar icon count it down.
+    public static let shared = 30
+
     /// Whole seconds left in the current Period at `date`, in `1...period`.
     /// A Period below 1 second (only from a damaged Vault) counts as 1 second rather than trapping.
     public static func secondsRemaining(period: Int, at date: Date) -> Int {

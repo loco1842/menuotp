@@ -28,9 +28,6 @@ final class StatusItemController {
         guard statusItem == nil else { return }
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         if let button = item.button {
-            // A countdown ring for the shared 30s Period; never a Code (story 16).
-            button.image = CountdownIcon.image(secondsRemaining: Period.secondsRemaining(period: PopoverHeader.sharedPeriod, at: .now),
-                                               period: PopoverHeader.sharedPeriod)
             button.setAccessibilityLabel("MenuOTP")
             button.target = self
             button.action = #selector(statusItemClicked)
@@ -38,10 +35,13 @@ final class StatusItemController {
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
         }
         statusItem = item
+        // A countdown ring for the shared 30s Period; never a Code (story 16).
+        updateIcon()
         startIconTimer()
     }
 
-    @ObservationIgnored private var iconTimer: Timer?
+    /// The seconds the menubar icon currently shows, so unchanged ticks don't reassign the image.
+    @ObservationIgnored private var shownSecondsRemaining: Int?
 
     /// Redraws the menubar ring once a second, aligned to whole seconds so it changes exactly
     /// when the Period rolls over.
@@ -51,18 +51,17 @@ final class StatusItemController {
         let timer = Timer(fire: nextSecond, interval: 1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.updateIcon() }
         }
-        timer.tolerance = 0.05
-        // .common keeps it ticking while a menu (e.g. the right-click menu) is tracking.
+        timer.tolerance = 0.2
+        // .common keeps it ticking while a menu (e.g. the right-click menu) is tracking. The run loop
+        // keeps the timer alive for the app's lifetime, like the status item itself.
         RunLoop.main.add(timer, forMode: .common)
-        iconTimer = timer
     }
 
     private func updateIcon() {
-        let period = PopoverHeader.sharedPeriod
-        statusItem?.button?.image = CountdownIcon.image(
-            secondsRemaining: Period.secondsRemaining(period: period, at: .now),
-            period: period
-        )
+        let secondsRemaining = Period.secondsRemaining(period: Period.shared, at: .now)
+        guard secondsRemaining != shownSecondsRemaining else { return }
+        shownSecondsRemaining = secondsRemaining
+        statusItem?.button?.image = CountdownIcon.image(secondsRemaining: secondsRemaining, period: Period.shared)
     }
 
     func show() {

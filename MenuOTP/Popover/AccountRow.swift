@@ -47,7 +47,7 @@ struct AccountRow: View {
             if let link = account.link, isHovering || isSelected {
                 LinkButton(url: link, onOpen: onOpenLink)
             }
-            if account.period != PopoverHeader.sharedPeriod {
+            if account.period != Period.shared {
                 CountdownRing(secondsRemaining: code.secondsRemaining, period: account.period, size: 14)
             }
             CodeText(code: code, size: 18)

@@ -3,7 +3,6 @@ import SwiftUI
 
 /// Popover header: the filter field and the one shared 30s countdown ring.
 struct PopoverHeader: View {
-    static let sharedPeriod = 30
     let now: Date
     let filter: FilterField
 
@@ -12,8 +11,8 @@ struct PopoverHeader: View {
             filter
                 .frame(maxWidth: .infinity, alignment: .leading)
             CountdownRing(
-                secondsRemaining: Period.secondsRemaining(period: Self.sharedPeriod, at: now),
-                period: Self.sharedPeriod,
+                secondsRemaining: Period.secondsRemaining(period: Period.shared, at: now),
+                period: Period.shared,
                 size: 24
             )
         }
