@@ -135,15 +135,18 @@ public struct AppVaultStore: VaultStore {
 }
 
 extension KeychainVaultStore {
-    /// Whether this build is entitled to the data protection keychain: an unentitled build gets
-    /// `errSecMissingEntitlement` even for a lookup that matches nothing.
+    /// Whether this build is entitled to the data protection keychain. Lookups there answer
+    /// "not found" even without the entitlement; only writes fail with `errSecMissingEntitlement`.
+    /// So this updates an item that never exists: an entitled build gets `errSecItemNotFound`,
+    /// an unentitled one `errSecMissingEntitlement`, and nothing is ever created.
     static func dataProtectionKeychainIsAvailable() -> Bool {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: "\(defaultService).probe",
+            kSecAttrAccount as String: "probe",
             kSecUseDataProtectionKeychain as String: true,
-            kSecMatchLimit as String: kSecMatchLimitOne,
         ]
-        return SecItemCopyMatching(query as CFDictionary, nil) != errSecMissingEntitlement
+        let attributes: [String: Any] = [kSecValueData as String: Data()]
+        return SecItemUpdate(query as CFDictionary, attributes as CFDictionary) != errSecMissingEntitlement
     }
 }
