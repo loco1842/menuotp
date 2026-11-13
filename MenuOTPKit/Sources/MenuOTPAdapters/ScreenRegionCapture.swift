@@ -12,8 +12,18 @@ public enum ScreenRegionCapture {
         case emptyRegion
     }
 
-    /// Whether the app may record the screen, without prompting.
-    public static var hasPermission: Bool { CGPreflightScreenCaptureAccess() }
+    /// Whether the app may record the screen, without prompting. `CGPreflightScreenCaptureAccess`
+    /// can keep answering false until the app is relaunched after the user grants access, so a
+    /// false answer is double-checked with ScreenCaptureKit, which reflects the current grant.
+    public static func hasPermission() async -> Bool {
+        if CGPreflightScreenCaptureAccess() { return true }
+        do {
+            _ = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+            return true
+        } catch {
+            return false
+        }
+    }
 
     /// Asks for the Screen Recording permission. macOS prompts only the first time;
     /// a previously denied app is not re-prompted and this returns false.

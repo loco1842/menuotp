@@ -20,8 +20,9 @@ final class ScreenScanner {
     }
 
     func scan() async -> AccountFormRequest? {
-        // Checked before the overlay: the first call shows macOS's own prompt.
-        guard ScreenRegionCapture.hasPermission || ScreenRegionCapture.requestPermission() else {
+        // Checked before the overlay: the first request shows macOS's own prompt.
+        let permitted = await ScreenRegionCapture.hasPermission()
+        guard permitted || ScreenRegionCapture.requestPermission() else {
             showPermissionAlert()
             return nil
         }
