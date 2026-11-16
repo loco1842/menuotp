@@ -43,11 +43,11 @@ struct PopoverView: View {
             query = ""
             copied = nil
             selectedID = visible.first?.id
-            // Drop and re-take focus: setting a FocusState to the value it already holds does nothing,
-            // and the field may still think it's focused from the last time the popover was open.
+            // The filter isn't focused on open; click it to search. AppKit may hand the first text field
+            // focus when the popover becomes key, so drop it again once that has happened.
             isFilterFocused = false
             await Task.yield()
-            isFilterFocused = true
+            isFilterFocused = false
         }
         .onChange(of: query) {
             selectedID = visible.first?.id

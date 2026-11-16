@@ -70,7 +70,11 @@ final class StatusItemController {
         NSApp.activate(ignoringOtherApps: true)
         openCount += 1
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
-        popover.contentViewController?.view.window?.makeKey()
+        if let window = popover.contentViewController?.view.window {
+            window.makeKey()
+            // Key, so Esc and clicks work, but with nothing focused: the filter waits for a click.
+            window.makeFirstResponder(nil)
+        }
     }
 
     func close() {
