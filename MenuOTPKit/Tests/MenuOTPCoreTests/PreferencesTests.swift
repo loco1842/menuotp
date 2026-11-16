@@ -34,4 +34,17 @@ struct PreferencesTests {
             #expect(preferences.clipboardClearSeconds == 120)
         }
     }
+
+    @Test func closeOnCopyIsOnByDefault() {
+        withDefaults { defaults in
+            #expect(Preferences(defaults: defaults).closeOnCopy)
+        }
+    }
+
+    @Test func closeOnCopyIsRememberedAcrossLaunches() {
+        withDefaults { defaults in
+            Preferences(defaults: defaults).closeOnCopy = false
+            #expect(Preferences(defaults: defaults).closeOnCopy == false)
+        }
+    }
 }

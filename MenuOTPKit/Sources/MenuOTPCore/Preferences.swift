@@ -6,6 +6,7 @@ public final class Preferences {
     public enum Key {
         public static let clipboardClearSeconds = "clipboardClearSeconds"
         public static let didApplyLaunchAtLoginDefault = "didApplyLaunchAtLoginDefault"
+        public static let closeOnCopy = "closeOnCopy"
     }
 
     /// Allowed clipboard-clear delays, in seconds.
@@ -25,6 +26,12 @@ public final class Preferences {
             return Self.clamped(defaults.integer(forKey: Key.clipboardClearSeconds))
         }
         set { defaults.set(Self.clamped(newValue), forKey: Key.clipboardClearSeconds) }
+    }
+
+    /// Whether clicking an Account in the popover closes it after copying the Code. On by default.
+    public var closeOnCopy: Bool {
+        get { defaults.object(forKey: Key.closeOnCopy) as? Bool ?? true }
+        set { defaults.set(newValue, forKey: Key.closeOnCopy) }
     }
 
     /// Whether launch at login's on-by-default has been applied (on first launch).

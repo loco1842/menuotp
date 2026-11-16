@@ -74,7 +74,7 @@ struct PopoverView: View {
                                 code: account.code(at: now),
                                 isSelected: account.id == selectedID,
                                 isCopied: account.id == copied?.accountID,
-                                onCopy: { copyKeepingPopoverOpen(account) },
+                                onCopy: { copyFromClick(account) },
                                 onOpenLink: { popover.close() },
                                 onEdit: { popover.edit(account.id) },
                                 onRemove: { remove(account) }
@@ -139,6 +139,16 @@ struct PopoverView: View {
     }
 
     /// A click copies and keeps the popover open, marking the row "Copied" for a moment.
+    /// A click copies, then closes the popover (Close on copy, the default) or keeps it open.
+    private func copyFromClick(_ account: Account) {
+        if Preferences().closeOnCopy {
+            copy(account)
+            popover.closeAfterCopy()
+        } else {
+            copyKeepingPopoverOpen(account)
+        }
+    }
+
     private func copyKeepingPopoverOpen(_ account: Account) {
         copy(account)
         // Clicking a row takes focus off the filter field.
