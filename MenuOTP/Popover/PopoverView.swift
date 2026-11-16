@@ -141,6 +141,9 @@ struct PopoverView: View {
     /// A click copies and keeps the popover open, marking the row "Copied" for a moment.
     private func copyKeepingPopoverOpen(_ account: Account) {
         copy(account)
+        // Clicking a row takes focus off the filter field.
+        isFilterFocused = false
+        NSApp.keyWindow?.makeFirstResponder(nil)
         let token = UUID()
         copied = (account.id, token)
         Task {
