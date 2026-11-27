@@ -11,14 +11,41 @@ struct PopoverView: View {
     @State private var query = ""
     @State private var selectedID: Account.ID?
     @FocusState private var isFilterFocused: Bool
-    /// The row a click just copied from, shown as "Copied" for a moment; the token tells overlapping copies apart.
-    @State private var copied: (accountID: Account.ID, token: UUID)?
 
     /// The Accounts the filter lets through, in Vault order.
     private var visible: [Account] { model.accounts.matching(query) }
 
     var body: some View {
-        // Ticks on whole seconds so Codes and rings change exactly at Period boundaries.
+        Group {
+            // Built only while open: a TimelineView left ticking in the closed popover costs idle CPU.
+            if popover.isOpen {
+                ticking
+            } else {
+                Color.clear
+            }
+        }
+        .frame(width: Self.size.width, height: Self.size.height)
+        .background { quickCopyShortcuts }
+        // Esc closes even when the filter field isn't focused.
+        .onExitCommand { popover.close() }
+        // Every time the popover opens: start from a clear filter with the field focused.
+        .task(id: popover.openCount) {
+            query = ""
+            selectedID = visible.first?.id
+            // The filter isn't focused on open; click it to search. AppKit may hand the first text field
+            // focus when the popover becomes key, so drop it again once that has happened.
+            isFilterFocused = false
+            await Task.yield()
+            isFilterFocused = false
+        }
+        .onChange(of: query) {
+            selectedID = visible.first?.id
+        }
+    }
+
+
+    /// The popover's content, redrawn on whole seconds so Codes and rings change exactly at Period boundaries.
+    private var ticking: some View {
         TimelineView(.periodic(from: Date(timeIntervalSince1970: Date.now.timeIntervalSince1970.rounded(.down)), by: 1)) { context in
             VStack(spacing: 0) {
                 PopoverHeader(now: context.date, filter: FilterField(
@@ -34,24 +61,23 @@ struct PopoverView: View {
                 PopoverFooter()
             }
         }
-        .frame(width: Self.size.width, height: Self.size.height)
-        .animation(.easeOut(duration: 0.15), value: copied?.token)
-        // Esc closes even when the filter field isn't focused.
-        .onExitCommand { popover.close() }
-        // Every time the popover opens: start from a clear filter with the field focused.
-        .task(id: popover.openCount) {
-            query = ""
-            copied = nil
-            selectedID = visible.first?.id
-            // The filter isn't focused on open; click it to search. AppKit may hand the first text field
-            // focus when the popover becomes key, so drop it again once that has happened.
-            isFilterFocused = false
-            await Task.yield()
-            isFilterFocused = false
+    }
+
+    /// ⌘1–⌘5 copy the first five visible Accounts while the popover is open (not global, so they
+    /// don't take over tab switching in other apps).
+    private var quickCopyShortcuts: some View {
+        ForEach(1...5, id: \.self) { number in
+            Button("Copy Account \(number)") { quickCopy(number) }
+                .keyboardShortcut(KeyEquivalent(Character("\(number)")), modifiers: .command)
         }
-        .onChange(of: query) {
-            selectedID = visible.first?.id
-        }
+        .opacity(0)
+        .frame(width: 0, height: 0)
+        .accessibilityHidden(true)
+    }
+
+    private func quickCopy(_ number: Int) {
+        guard visible.indices.contains(number - 1) else { return }
+        copyFromClick(visible[number - 1])
     }
 
     @ViewBuilder
@@ -68,12 +94,13 @@ struct PopoverView: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(spacing: 0) {
-                        ForEach(visible) { account in
+                        ForEach(Array(visible.enumerated()), id: \.element.id) { index, account in
                             AccountRow(
                                 account: account,
                                 code: account.code(at: now),
                                 isSelected: account.id == selectedID,
-                                isCopied: account.id == copied?.accountID,
+                                isLastCopied: isLastCopied(account, now: now),
+                                quickCopyNumber: index < 5 ? index + 1 : nil,
                                 onCopy: { copyFromClick(account) },
                                 onOpenLink: { popover.close() },
                                 onEdit: { popover.edit(account.id) },
@@ -138,8 +165,7 @@ struct PopoverView: View {
         popover.closeAfterCopy()
     }
 
-    /// A click copies and keeps the popover open, marking the row "Copied" for a moment.
-    /// A click copies, then closes the popover (Close on copy, the default) or keeps it open.
+    /// A click (or ⌘1–⌘5) copies, then closes the popover (Close on copy, the default) or keeps it open.
     private func copyFromClick(_ account: Account) {
         if Preferences().closeOnCopy {
             copy(account)
@@ -154,18 +180,18 @@ struct PopoverView: View {
         // Clicking a row takes focus off the filter field.
         isFilterFocused = false
         NSApp.keyWindow?.makeFirstResponder(nil)
-        let token = UUID()
-        copied = (account.id, token)
-        Task {
-            try? await Task.sleep(for: .milliseconds(1500))
-            if copied?.token == token { copied = nil }
-        }
     }
 
     private func copy(_ account: Account) {
         selectedID = account.id
         // Generate at the moment of the copy, not the last tick.
         Clipboard.copy(account.code(at: .now))
+        model.noteCopied(account.id)
+    }
+
+    private func isLastCopied(_ account: Account, now: Date) -> Bool {
+        guard let last = model.lastCopied, last.id == account.id else { return false }
+        return now.timeIntervalSince(last.at) < AppModel.lastCopiedTagDuration
     }
 }
 

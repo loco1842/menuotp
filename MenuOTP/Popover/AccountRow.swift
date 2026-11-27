@@ -7,8 +7,10 @@ struct AccountRow: View {
     let account: Account
     let code: Code
     let isSelected: Bool
-    /// True for a moment after this row's Code was copied by a click.
-    var isCopied = false
+    /// True for a minute after this row's Code was copied; shows the "Last copied" tag.
+    var isLastCopied = false
+    /// 1–5 for the first five rows, shown as the ⌘ shortcut that copies them.
+    var quickCopyNumber: Int?
     let onCopy: () -> Void
     var onOpenLink: () -> Void = {}
     var onEdit: () -> Void = {}
@@ -38,11 +40,14 @@ struct AccountRow: View {
                 }
             }
             Spacer(minLength: 6)
-            if isCopied {
-                Label("Copied", systemImage: "checkmark")
-                    .font(.caption.weight(.medium))
+            if isLastCopied {
+                Label("Last copied", systemImage: "checkmark")
+                    .font(.caption2.weight(.semibold))
                     .foregroundStyle(.green)
-                    .transition(.opacity)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(Color.green.opacity(0.15), in: Capsule())
+                    .fixedSize()
             }
             if let link = account.link, isHovering || isSelected {
                 LinkButton(url: link, onOpen: onOpenLink)
@@ -50,7 +55,14 @@ struct AccountRow: View {
             if account.period != Period.shared {
                 CountdownRing(secondsRemaining: code.secondsRemaining, period: account.period, size: 14)
             }
-            CodeText(code: code, size: 18)
+            VStack(alignment: .trailing, spacing: 0) {
+                CodeText(code: code, size: 18)
+                if let quickCopyNumber {
+                    Text("⌘\(quickCopyNumber)")
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
+                }
+            }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
@@ -70,6 +82,7 @@ struct AccountRow: View {
     }
 
     private var background: Color {
+        if isLastCopied { return Color.green.opacity(isSelected ? 0.2 : 0.1) }
         if isSelected { return Color.accentColor.opacity(0.18) }
         if isHovering { return Color.primary.opacity(0.05) }
         return .clear

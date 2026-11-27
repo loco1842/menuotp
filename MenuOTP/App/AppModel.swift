@@ -33,6 +33,14 @@ final class AppModel {
 
     func setPendingEdit(_ save: (() -> Void)?) { pendingEdit = save }
 
+    /// The Account whose Code was copied last, and when; the popover tags it "Last copied" for a minute.
+    private(set) var lastCopied: (id: Account.ID, at: Date)?
+    static let lastCopiedTagDuration: TimeInterval = 60
+
+    func noteCopied(_ id: Account.ID, at date: Date = .now) {
+        lastCopied = (id, date)
+    }
+
     func savePendingEdit() {
         let save = pendingEdit
         pendingEdit = nil

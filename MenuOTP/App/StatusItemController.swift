@@ -24,6 +24,10 @@ final class StatusItemController {
     /// Bumped every time the popover opens, so the view can reset its filter and focus the field.
     private(set) var openCount = 0
 
+    /// Whether the popover is on screen. Its once-a-second content is only built while it is:
+    /// NSPopover keeps the closed content alive, and a ticking TimelineView there costs idle CPU.
+    private(set) var isOpen = false
+
     func install() {
         guard statusItem == nil else { return }
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -69,6 +73,7 @@ final class StatusItemController {
         // The app has no Dock icon, so it must activate itself for the popover to take keyboard focus.
         NSApp.activate(ignoringOtherApps: true)
         openCount += 1
+        isOpen = true
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         if let window = popover.contentViewController?.view.window {
             window.makeKey()
@@ -152,6 +157,10 @@ final class StatusItemController {
                 .environment(model)
                 .environment(self)
         )
+        // Also covers closes the app doesn't start, like a click outside the transient popover.
+        NotificationCenter.default.addObserver(forName: NSPopover.didCloseNotification, object: popover, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.isOpen = false }
+        }
         return popover
     }
 }
