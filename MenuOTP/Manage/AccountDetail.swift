@@ -24,6 +24,11 @@ private struct AccountEditForm: View {
     @State private var link: String
     @State private var confirmsDelete = false
     @State private var saveError: String?
+    /// The Secret is shown only after the owner authenticates, and hidden again after a minute.
+    @State private var isSecretRevealed = false
+    @State private var showsQRCode = false
+    @State private var revealProblem: String?
+    private static let revealDuration = Duration.seconds(60)
     /// The debounced save waiting for typing to pause; flushed when the form disappears.
     @State private var pendingSave: Task<Void, Never>?
 
@@ -52,8 +57,11 @@ private struct AccountEditForm: View {
                 }
             }
             Section {
-                // The Secret is never shown in clear text.
-                LabeledContent("Secret", value: "•••••••••••• (not editable)")
+                // Masked until the owner authenticates; never editable.
+                LabeledContent("Secret") { secretField }
+                if let revealProblem {
+                    Text(revealProblem).font(.caption).foregroundStyle(.red)
+                }
                 LabeledContent("Parameters",
                                value: "\(account.algorithm.displayName) · \(account.digits) digits · \(account.period)s")
                 LabeledContent("Added") {
@@ -88,6 +96,78 @@ private struct AccountEditForm: View {
         } message: {
             Text(DeleteConfirmation.warning)
         }
+    }
+
+    @ViewBuilder
+    private var secretField: some View {
+        if isSecretRevealed {
+            HStack(spacing: 8) {
+                Text(Self.grouped(account.secret.base32))
+                    .font(.body.monospaced())
+                    .textSelection(.enabled)
+                Button {
+                    Clipboard.copySecret(account.secret)
+                } label: {
+                    Image(systemName: "doc.on.doc")
+                }
+                .help("Copy the Secret (cleared from the clipboard like a Code)")
+                Button {
+                    showsQRCode = true
+                } label: {
+                    Image(systemName: "qrcode")
+                }
+                .help("Show as a QR code to add this Account to another authenticator")
+                .popover(isPresented: $showsQRCode, arrowEdge: .bottom) {
+                    VStack(spacing: 10) {
+                        QRCodeImage(payload: OTPAuthURI.string(for: account))
+                        Text("Anyone who scans this gets this Account's Codes.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(16)
+                }
+                Button {
+                    hideSecret()
+                } label: {
+                    Image(systemName: "eye.slash")
+                }
+                .help("Hide the Secret")
+            }
+            .buttonStyle(.borderless)
+            // Hidden again after a minute, and whenever the form goes away (another Account, window closed).
+            .task {
+                try? await Task.sleep(for: Self.revealDuration)
+                hideSecret()
+            }
+        } else {
+            HStack(spacing: 8) {
+                Text("••••••••••••").foregroundStyle(.secondary)
+                Button("Reveal…") { Task { await revealSecret() } }
+            }
+        }
+    }
+
+    private func revealSecret() async {
+        revealProblem = nil
+        if await OwnerAuthentication.confirm(reason: "show the Secret for “\(account.mainLine)”") {
+            isSecretRevealed = true
+        } else {
+            revealProblem = "The Secret stays hidden: MenuOTP couldn’t confirm it’s you."
+        }
+    }
+
+    private func hideSecret() {
+        showsQRCode = false
+        isSecretRevealed = false
+    }
+
+    /// Base32 in groups of four, the way sites show a key: easier to read and compare.
+    private static func grouped(_ base32: String) -> String {
+        stride(from: 0, to: base32.count, by: 4).map { start -> String in
+            let from = base32.index(base32.startIndex, offsetBy: start)
+            let to = base32.index(from, offsetBy: 4, limitedBy: base32.endIndex) ?? base32.endIndex
+            return String(base32[from..<to])
+        }.joined(separator: " ")
     }
 
     /// Saves once typing pauses, so each keystroke doesn't rewrite the Vault in the Keychain.

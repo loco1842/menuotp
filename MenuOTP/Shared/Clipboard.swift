@@ -25,6 +25,11 @@ enum Clipboard {
         clearer.copy(code.value)
     }
 
+    /// Copies a revealed Secret (Base32, no spaces); cleared after the same delay as a Code.
+    static func copySecret(_ secret: Secret) {
+        clearer.copy(secret.base32)
+    }
+
     /// Clears the clipboard now if it still holds the last Code copied (called on Quit).
     static func clearIfStillOurs() {
         clearer.clearNowIfStillOurs()

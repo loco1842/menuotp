@@ -71,6 +71,38 @@ public enum OTPAuthURI {
         )
     }
 
+    /// The `otpauth://totp/…` URI for an existing Account, e.g. for its QR code. `parse` reads it
+    /// back to the same Issuer, Label, Secret and parameters.
+    public static func string(for account: Account) -> String {
+        // The parser splits the path at its first colon (even an encoded one), so a colon inside the
+        // Issuer can't go in the path. The exact Issuer travels in the `issuer` parameter instead.
+        let label = account.label ?? ""
+        let path: String
+        if let issuer = account.issuer {
+            path = issuer.replacingOccurrences(of: ":", with: "") + ":" + label
+        } else {
+            path = label.contains(":") ? ":" + label : label
+        }
+        var query = [
+            "secret=\(account.secret.base32)",
+            "algorithm=\(account.algorithm.rawValue)",
+            "digits=\(account.digits)",
+            "period=\(account.period)",
+        ]
+        if let issuer = account.issuer {
+            query.append("issuer=\(encode(issuer))")
+        }
+        return "otpauth://totp/\(encode(path, keeping: ":"))?\(query.joined(separator: "&"))"
+    }
+
+    /// Percent-encodes everything but unreserved characters (and `keeping`), so spaces, `&`, `+`,
+    /// `=` and `/` survive as data.
+    private static func encode(_ text: String, keeping extra: String = "") -> String {
+        var allowed = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
+        allowed.insert(charactersIn: extra)
+        return text.addingPercentEncoding(withAllowedCharacters: allowed) ?? text
+    }
+
     private static func decodeQueryValue(_ value: Substring) -> String {
         let spaced = value.replacingOccurrences(of: "+", with: " ")
         return spaced.removingPercentEncoding ?? spaced
