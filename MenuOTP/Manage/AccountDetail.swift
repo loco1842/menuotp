@@ -150,7 +150,14 @@ private struct AccountEditForm: View {
         } else {
             HStack(spacing: 8) {
                 Text("••••••••••••").foregroundStyle(.secondary)
-                Button("Reveal") { Task { await revealSecret() } }
+                Button {
+                    Task { await revealSecret() }
+                } label: {
+                    Image(systemName: "eye")
+                }
+                .buttonStyle(.borderless)
+                .help("Reveal the Secret (asks for Touch ID or your password)")
+                .accessibilityLabel("Reveal Secret")
             }
         }
     }
