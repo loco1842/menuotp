@@ -28,6 +28,8 @@ private struct AccountEditForm: View {
     @State private var isSecretRevealed = false
     @State private var showsQRCode = false
     @State private var revealProblem: String?
+    /// "Secret copied" or "otpauth:// link copied", shown under the Secret for a moment.
+    @State private var copyNote: String?
     private static let revealDuration = Duration.seconds(60)
     /// The debounced save waiting for typing to pause; flushed when the form disappears.
     @State private var pendingSave: Task<Void, Never>?
@@ -61,6 +63,9 @@ private struct AccountEditForm: View {
                 LabeledContent("Secret") { secretField }
                 if let revealProblem {
                     Text(revealProblem).font(.caption).foregroundStyle(.red)
+                }
+                if let copyNote {
+                    Label(copyNote, systemImage: "checkmark").font(.caption).foregroundStyle(.green)
                 }
                 LabeledContent("Parameters",
                                value: "\(account.algorithm.displayName) · \(account.digits) digits · \(account.period)s")
@@ -102,15 +107,18 @@ private struct AccountEditForm: View {
     private var secretField: some View {
         if isSecretRevealed {
             HStack(spacing: 8) {
+                // Click the value to copy just the Base32 Secret.
                 Text(Self.grouped(account.secret.base32))
                     .font(.body.monospaced())
-                    .textSelection(.enabled)
+                    .contentShape(Rectangle())
+                    .onTapGesture { copySecret(account.secret.base32, note: "Secret copied") }
+                    .help("Click to copy the Base32 Secret")
                 Button {
-                    Clipboard.copySecret(account.secret)
+                    copySecret(OTPAuthURI.string(for: account), note: "otpauth:// link copied")
                 } label: {
                     Image(systemName: "doc.on.doc")
                 }
-                .help("Copy the Secret (cleared from the clipboard like a Code)")
+                .help("Copy the full otpauth:// link (cleared from the clipboard like a Code)")
                 Button {
                     showsQRCode = true
                 } label: {
@@ -142,7 +150,7 @@ private struct AccountEditForm: View {
         } else {
             HStack(spacing: 8) {
                 Text("••••••••••••").foregroundStyle(.secondary)
-                Button("Reveal…") { Task { await revealSecret() } }
+                Button("Reveal") { Task { await revealSecret() } }
             }
         }
     }
@@ -153,6 +161,15 @@ private struct AccountEditForm: View {
             isSecretRevealed = true
         } else {
             revealProblem = "The Secret stays hidden: MenuOTP couldn’t confirm it’s you."
+        }
+    }
+
+    private func copySecret(_ text: String, note: String) {
+        Clipboard.copySecretText(text)
+        copyNote = note
+        Task {
+            try? await Task.sleep(for: .milliseconds(1500))
+            if copyNote == note { copyNote = nil }
         }
     }
 
