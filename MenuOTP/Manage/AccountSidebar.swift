@@ -1,8 +1,8 @@
 import MenuOTPCore
 import SwiftUI
 
-/// The Manage window's Account list: a Folder picker (with New, Rename and Delete Folder), then the
-/// Accounts in that Folder with letter icon, main line, second line and Duplicate badge.
+/// The Manage window's Account list: a Folder picker (with New, Rename and Delete Folder), a filter
+/// field (⌘F; Esc clears it), then the Accounts in that Folder matching the filter with letter icon, main line, second line and Duplicate badge.
 /// Dragging reorders them in the Vault, which the popover shows in the same order.
 struct AccountSidebar: View {
     @Binding var selection: Account.ID?
@@ -12,6 +12,8 @@ struct AccountSidebar: View {
     @State private var namePrompt: FolderNamePrompt?
     @State private var folderName = ""
     @State private var confirmsDeleteFolder = false
+    @State private var query = ""
+    @FocusState private var isFilterFocused: Bool
 
     private enum FolderNamePrompt {
         /// A new Folder; when started from an Account's Move to Folder menu, that Account moves into it.
@@ -19,7 +21,10 @@ struct AccountSidebar: View {
         case rename(Folder)
     }
 
-    private var visible: [Account] { model.accounts.in(navigation.folder) }
+    private var inFolder: [Account] { model.accounts.in(navigation.folder) }
+
+    /// The Accounts in the Folder whose Display Name, Issuer or Label contains the filter text.
+    private var visible: [Account] { inFolder.matching(query) }
 
     private var selectedFolder: Folder? {
         if case .folder(let id) = navigation.folder { return model.folder(id) }
@@ -30,6 +35,7 @@ struct AccountSidebar: View {
         let duplicates = model.duplicateIDs
         VStack(spacing: 0) {
             folderBar
+            filterField
             Divider()
             List(selection: $selection) {
                 ForEach(visible) { account in
@@ -43,7 +49,12 @@ struct AccountSidebar: View {
                 }
             }
             .overlay {
-                if visible.isEmpty, let folder = selectedFolder {
+                if visible.isEmpty, !inFolder.isEmpty, let needle = query.nonEmpty {
+                    Text("No Accounts match “\(needle)”.")
+                        .multilineTextAlignment(.center)
+                        .foregroundStyle(.secondary)
+                        .padding()
+                } else if inFolder.isEmpty, let folder = selectedFolder {
                     Text("No Accounts in “\(folder.name)”.\nAdd one with the + menu, or use Move to Folder.")
                         .multilineTextAlignment(.center)
                         .foregroundStyle(.secondary)
@@ -81,6 +92,43 @@ struct AccountSidebar: View {
             Button("OK", role: .cancel) {}
         } message: {
             Text(saveError ?? "")
+        }
+    }
+
+    /// Filters the list as you type; ⌘F focuses it and Esc clears it.
+    private var filterField: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+            TextField("Filter Accounts", text: $query)
+                .textFieldStyle(.plain)
+                .focused($isFilterFocused)
+                .onKeyPress(.escape) {
+                    guard !query.isEmpty else { return .ignored }
+                    query = ""
+                    return .handled
+                }
+            if !query.isEmpty {
+                Button {
+                    query = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                }
+                .buttonStyle(.borderless)
+                .help("Clear the filter")
+                .accessibilityLabel("Clear filter")
+            }
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 5)
+        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 6))
+        .padding(.horizontal, 8)
+        .padding(.bottom, 8)
+        .background {
+            // ⌘F jumps to the filter.
+            Button("Filter Accounts") { isFilterFocused = true }
+                .keyboardShortcut("f", modifiers: .command)
+                .opacity(0)
+                .accessibilityHidden(true)
         }
     }
 
