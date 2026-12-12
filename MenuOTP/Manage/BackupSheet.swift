@@ -115,8 +115,8 @@ enum BackupPasswordPrompt {
                 continue
             }
             switch await open(source, data: data) {
-            case .success(let accounts):
-                inputs.append(ImportInput(source: source, content: .backupAccounts(accounts)))
+            case .success(let contents):
+                inputs.append(ImportInput(source: source, content: .backupAccounts(contents.accounts, folders: contents.folders)))
             case .failure(let reason):
                 inputs.append(ImportInput(source: source, failure: reason))
             }
@@ -125,7 +125,7 @@ enum BackupPasswordPrompt {
     }
 
     /// Asks until the password opens the Backup, the file turns out unusable, or the user cancels.
-    private static func open(_ source: String, data: Data) async -> Result<[Account], ImportSkipReason> {
+    private static func open(_ source: String, data: Data) async -> Result<BackupContents, ImportSkipReason> {
         var message = "Enter the password this Backup was saved with."
         while true {
             let alert = NSAlert()
@@ -139,9 +139,9 @@ enum BackupPasswordPrompt {
             guard alert.runModal() == .alertFirstButtonReturn else { return .failure(.backupPasswordNotEntered) }
 
             let password = field.stringValue
-            let result = await Task.detached { () -> Result<[Account], BackupError> in
+            let result = await Task.detached { () -> Result<BackupContents, BackupError> in
                 do {
-                    return .success(try Backup.decode(data, password: password))
+                    return .success(try Backup.open(data, password: password))
                 } catch let error as BackupError {
                     return .failure(error)
                 } catch {
@@ -149,8 +149,8 @@ enum BackupPasswordPrompt {
                 }
             }.value
             switch result {
-            case .success(let accounts):
-                return .success(accounts)
+            case .success(let contents):
+                return .success(contents)
             case .failure(let error) where error == .emptyPassword || error == .wrongPassword:
                 message = (error.errorDescription ?? "") + " Try again."
             case .failure(let error):

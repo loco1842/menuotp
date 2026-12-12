@@ -39,10 +39,24 @@ extension Vault {
     /// Moves the Accounts at `offsets` to before `destination` (an index in the current order),
     /// matching SwiftUI's `onMove`.
     public mutating func move(fromOffsets offsets: IndexSet, toOffset destination: Int) throws {
-        let moving = offsets.filter { accounts.indices.contains($0) }.map { accounts[$0] }
-        let insertAt = destination - offsets.count(in: 0..<min(destination, accounts.count))
-        var updated = accounts.enumerated().filter { !offsets.contains($0.offset) }.map(\.element)
-        updated.insert(contentsOf: moving, at: max(0, min(insertAt, updated.count)))
+        try move(fromOffsets: offsets, toOffset: destination, among: accounts.map(\.id))
+    }
+
+    /// The same, where the offsets index `ids`: the Accounts a filtered list shows (e.g. one Folder).
+    /// Those Accounts swap places among the slots they already hold, so every other Account stays put.
+    public mutating func move(fromOffsets offsets: IndexSet, toOffset destination: Int, among ids: [Account.ID]) throws {
+        let byID = Dictionary(accounts.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let shown = ids.filter { byID[$0] != nil }
+        let moving = offsets.filter { shown.indices.contains($0) }.map { shown[$0] }
+        let insertAt = destination - offsets.count(in: 0..<min(destination, shown.count))
+        var reordered = shown.enumerated().filter { !offsets.contains($0.offset) }.map(\.element)
+        reordered.insert(contentsOf: moving, at: max(0, min(insertAt, reordered.count)))
+
+        let slots = Set(shown)
+        var next = reordered.makeIterator()
+        let updated = accounts.map { account in
+            slots.contains(account.id) ? byID[next.next() ?? account.id] ?? account : account
+        }
         try commit(updated)
     }
 }

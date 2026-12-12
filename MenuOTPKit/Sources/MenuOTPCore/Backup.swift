@@ -26,6 +26,17 @@ public enum BackupError: Error, Equatable, Sendable, LocalizedError {
     }
 }
 
+/// What a Backup holds: the Vault's Accounts in order and its Folders.
+public struct BackupContents: Equatable, Sendable {
+    public var accounts: [Account]
+    public var folders: [Folder]
+
+    public init(accounts: [Account], folders: [Folder] = []) {
+        self.accounts = accounts
+        self.folders = folders
+    }
+}
+
 /// A password-encrypted file holding an entire Vault.
 ///
 /// File layout (all integers big-endian):
@@ -46,11 +57,17 @@ public enum Backup {
 
     /// Encrypts every Account in `vault` with `password`.
     public static func encode(_ vault: Vault, password: String, iterations: Int = defaultIterations) throws -> Data {
-        try encode(vault.accounts, password: password, iterations: iterations, formatVersion: currentVersion)
+        try encode(vault.accounts, folders: vault.folders, password: password, iterations: iterations,
+                   formatVersion: currentVersion)
     }
 
     /// Decrypts a Backup file, returning its Accounts in order.
     public static func decode(_ data: Data, password: String) throws(BackupError) -> [Account] {
+        try open(data, password: password).accounts
+    }
+
+    /// Decrypts a Backup file, returning its Accounts in order and its Folders (none in older Backups).
+    public static func open(_ data: Data, password: String) throws(BackupError) -> BackupContents {
         guard !password.isEmpty else { throw .emptyPassword }
         var reader = Reader(data)
         guard let header = reader.read(magic.count), header == magic else { throw .corrupt }
@@ -67,12 +84,13 @@ public enum Backup {
         guard let plaintext = try? AES.GCM.open(box, using: key, authenticating: headerBytes) else {
             throw .wrongPassword
         }
-        guard let accounts = try? VaultFormat.decode(plaintext) else { throw .corrupt }
-        return accounts
+        guard let vault = try? VaultFormat.decodeVault(plaintext) else { throw .corrupt }
+        return BackupContents(accounts: vault.accounts, folders: vault.folders)
     }
 
     /// `formatVersion` is only overridden by tests, to make files from a future version.
-    static func encode(_ accounts: [Account], password: String, iterations: Int, formatVersion: Int) throws -> Data {
+    static func encode(_ accounts: [Account], folders: [Folder] = [], password: String, iterations: Int,
+                       formatVersion: Int) throws -> Data {
         guard !password.isEmpty else { throw BackupError.emptyPassword }
         precondition((1...maximumIterations).contains(iterations), "iteration count out of range")
         // A fresh random key's bytes: CryptoKit's system CSPRNG, without reaching for Security.
@@ -85,7 +103,7 @@ public enum Backup {
         header.append(salt)
 
         let key = try deriveKey(password: password, salt: salt, iterations: iterations)
-        let box = try AES.GCM.seal(try VaultFormat.encode(accounts), using: key, authenticating: header)
+        let box = try AES.GCM.seal(try VaultFormat.encode(accounts, folders: folders), using: key, authenticating: header)
         guard let combined = box.combined else { throw BackupError.corrupt }
         return header + combined
     }
@@ -146,7 +164,7 @@ extension Account {
     /// The same Account under a new ID, so an Account imported from a Backup never clashes with one already in the Vault.
     var importedCopy: Account {
         Account(issuer: issuer, label: label, displayName: displayName, link: link, secret: secret,
-                algorithm: algorithm, digits: digits, period: period, addedAt: addedAt)
+                algorithm: algorithm, digits: digits, period: period, folderID: folderID, addedAt: addedAt)
     }
 
     /// How the import summary names a skipped Account: "Main line (Label)", or the main line alone.

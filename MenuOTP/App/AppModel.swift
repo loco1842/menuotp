@@ -8,6 +8,7 @@ import Observation
 @Observable
 final class AppModel {
     private(set) var accounts: [Account] = []
+    private(set) var folders: [Folder] = []
     /// Set when the Vault couldn't be loaded. Writes are then refused so a stored Vault is never overwritten.
     private(set) var loadError: String?
     private var vault: Vault?
@@ -23,6 +24,7 @@ final class AppModel {
             let vault = try Vault(store: store)
             self.vault = vault
             accounts = vault.accounts
+            folders = vault.folders
         } catch {
             loadError = "Couldn’t read the Vault from the Keychain: \(error)"
         }
@@ -72,15 +74,39 @@ final class AppModel {
         try mutateVault { try $0.delete(id) }
     }
 
-    func move(fromOffsets offsets: IndexSet, toOffset destination: Int) throws {
-        try mutateVault { try $0.move(fromOffsets: offsets, toOffset: destination) }
+    /// Reorders the Accounts a list shows (`ids`, e.g. one Folder) among themselves.
+    func move(fromOffsets offsets: IndexSet, toOffset destination: Int, among ids: [Account.ID]) throws {
+        try mutateVault { try $0.move(fromOffsets: offsets, toOffset: destination, among: ids) }
+    }
+
+    // MARK: - Folders (ADR-0006)
+
+    @discardableResult
+    func addFolder(named name: String) throws -> Folder {
+        try mutateVault { try $0.addFolder(named: name) }
+    }
+
+    func renameFolder(_ id: Folder.ID, to name: String) throws {
+        try mutateVault { try $0.renameFolder(id, to: name) }
+    }
+
+    func deleteFolder(_ id: Folder.ID) throws {
+        try mutateVault { try $0.deleteFolder(id) }
+    }
+
+    func setFolder(of id: Account.ID, to folder: Folder.ID?) throws {
+        try mutateVault { try $0.setFolder(of: id, to: folder) }
+    }
+
+    func folder(_ id: Folder.ID?) -> Folder? {
+        id.flatMap { id in folders.first { $0.id == id } }
     }
 
     // MARK: - Import (ticket 05)
 
-    /// Appends every Account found in `inputs` and returns the import summary.
-    func importAccounts(from inputs: [ImportInput]) throws -> ImportSummary {
-        try mutateVault { try $0.importAccounts(from: inputs, at: .now) }
+    /// Appends every Account found in `inputs` (new ones into `folder`) and returns the import summary.
+    func importAccounts(from inputs: [ImportInput], into folder: Folder.ID? = nil) throws -> ImportSummary {
+        try mutateVault { try $0.importAccounts(from: inputs, at: .now, into: folder) }
     }
 
     // MARK: - Backup (ticket 08)
@@ -104,6 +130,7 @@ final class AppModel {
         let result = try change(&vault)
         self.vault = vault
         accounts = vault.accounts
+        folders = vault.folders
         onVaultChange?()
         return result
     }

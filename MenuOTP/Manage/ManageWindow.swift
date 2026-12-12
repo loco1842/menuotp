@@ -52,7 +52,9 @@ struct ManageWindow: View {
             switch sheet {
             case .pasteURI:
                 PasteURISheet { draft in
-                    nextSheet = .accountForm(AccountFormRequest(draft: draft))
+                    var request = AccountFormRequest(draft: draft)
+                    request.folderID = currentFolder
+                    nextSheet = .accountForm(request)
                     self.sheet = nil
                 }
             case .accountForm(let request):
@@ -76,7 +78,12 @@ struct ManageWindow: View {
     }
 
     private var addFlow: AddFlow {
-        AddFlow(model: model, screenScanner: screenScanner) { sheet = $0 }
+        AddFlow(model: model, screenScanner: screenScanner, folder: currentFolder) { sheet = $0 }
+    }
+
+    private var currentFolder: Folder.ID? {
+        if case .folder(let id) = navigation.folder { return id }
+        return nil
     }
 }
 

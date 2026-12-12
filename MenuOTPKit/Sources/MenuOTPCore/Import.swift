@@ -17,7 +17,7 @@ public struct ImportInput: Equatable, Sendable {
         case backup(Data, password: String)
         /// A Backup's Accounts, already decoded with `Backup.decode` (e.g. while checking the password
         /// off the main actor), so Import never derives the Backup key again. Imported like `.backup`.
-        case backupAccounts([Account])
+        case backupAccounts([Account], folders: [Folder] = [])
     }
 
     public init(source: String, content: Content) {
@@ -116,17 +116,33 @@ public struct ImportSummary: Equatable, Sendable {
 extension Vault {
     /// Imports every Account found in `inputs`, appending them after the existing Accounts in one save.
     /// Import only ever appends: it never replaces, merges or removes an existing Account.
+    /// New Accounts (from links, QR codes and Google Authenticator exports) go into `folder`; Accounts
+    /// from a Backup keep their own Folders, matched to existing Folders by name or created.
     @discardableResult
-    public mutating func importAccounts(from inputs: [ImportInput], at date: Date) throws -> ImportSummary {
+    public mutating func importAccounts(from inputs: [ImportInput], at date: Date, into folder: Folder.ID? = nil) throws -> ImportSummary {
+        try requireFolder(folder)
         var added: [Account] = []
         var skipped: [ImportSkip] = []
+        var mergedFolders = folders
         for input in inputs {
             let result = ImportPayload.read(input)
-            added += result.drafts.map { Account(draft: $0, addedAt: date) } + result.imported
+            added += result.drafts.map { draft in
+                var draft = draft
+                draft.folderID = folder
+                return Account(draft: draft, addedAt: date)
+            }
+            // Each Backup's Folder IDs are its own: map them onto this Vault's Folders.
+            let (merged, mapping) = Vault.merging(result.folders, into: mergedFolders)
+            mergedFolders = merged
+            added += result.imported.map { account in
+                var account = account
+                account.folderID = account.folderID.flatMap { mapping[$0] }
+                return account
+            }
             skipped += result.skipped
         }
 
-        if !added.isEmpty { try commit(accounts + added) }
+        if !added.isEmpty { try commit(accounts + added, folders: mergedFolders) }
 
         let duplicates = duplicateIDs
         return ImportSummary(
@@ -144,6 +160,8 @@ enum ImportPayload {
         var skipped: [ImportSkip] = []
         /// Accounts brought in from a Backup, keeping their fields and added dates (with new IDs).
         var imported: [Account] = []
+        /// The Backup's Folders, which `imported` Accounts' Folder IDs refer to.
+        var folders: [Folder] = []
 
         /// The whole input skipped for `reason`.
         static func skipped(_ input: ImportInput, _ reason: ImportSkipReason) -> Result {
@@ -155,12 +173,13 @@ enum ImportPayload {
         switch input.content {
         case .backup(let data, let password):
             do {
-                return backupResult(try Backup.decode(data, password: password), source: input.source)
+                let contents = try Backup.open(data, password: password)
+                return backupResult(contents.accounts, folders: contents.folders, source: input.source)
             } catch {
                 return .skipped(input, .backup(error))
             }
-        case .backupAccounts(let accounts):
-            return backupResult(accounts, source: input.source)
+        case .backupAccounts(let accounts, let folders):
+            return backupResult(accounts, folders: folders, source: input.source)
         case .failed(let reason):
             return .skipped(input, reason)
         case .payload(let text):
@@ -181,8 +200,8 @@ enum ImportPayload {
 
     /// A Backup's Accounts under new IDs, skipping any whose digits or Period can't produce Codes.
     /// Every Period an `otpauth://` link can add is accepted, so a Backup always restores what it saved.
-    private static func backupResult(_ accounts: [Account], source: String) -> Result {
-        var result = Result()
+    private static func backupResult(_ accounts: [Account], folders: [Folder], source: String) -> Result {
+        var result = Result(folders: folders)
         for account in accounts {
             if [6, 8].contains(account.digits), Period.isSupported(account.period) {
                 result.imported.append(account.importedCopy)

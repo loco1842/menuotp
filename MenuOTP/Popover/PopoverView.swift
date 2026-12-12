@@ -10,10 +10,22 @@ struct PopoverView: View {
     @Environment(StatusItemController.self) private var popover
     @State private var query = ""
     @State private var selectedID: Account.ID?
+    /// The Folder shown; remembered across openings and launches.
+    @State private var folder: FolderSelection = Self.storedFolder
     @FocusState private var isFilterFocused: Bool
 
-    /// The Accounts the filter lets through, in Vault order.
-    private var visible: [Account] { model.accounts.matching(query) }
+    /// The Accounts in the chosen Folder, in Vault order.
+    private var inFolder: [Account] {
+        if case .folder(let id) = folder, model.folder(id) == nil { return model.accounts }
+        return model.accounts.in(folder)
+    }
+
+    /// The Accounts the Folder and the filter let through, in Vault order.
+    private var visible: [Account] { inFolder.matching(query) }
+
+    private static var storedFolder: FolderSelection {
+        Preferences().popoverFolderID.map { .folder($0) } ?? .all
+    }
 
     var body: some View {
         Group {
@@ -41,6 +53,14 @@ struct PopoverView: View {
         .onChange(of: query) {
             selectedID = visible.first?.id
         }
+        .onChange(of: folder) { _, folder in
+            if case .folder(let id) = folder { Preferences().popoverFolderID = id } else { Preferences().popoverFolderID = nil }
+            selectedID = visible.first?.id
+        }
+        // A deleted Folder falls back to All.
+        .onChange(of: model.folders, initial: true) {
+            if case .folder(let id) = folder, model.folder(id) == nil { folder = .all }
+        }
     }
 
 
@@ -55,6 +75,9 @@ struct PopoverView: View {
                     onSubmit: copySelected,
                     onCancel: { popover.close() }
                 ))
+                if !model.folders.isEmpty {
+                    FolderSwitcher(folders: model.folders, selection: $folder)
+                }
                 Divider()
                 content(now: context.date)
                 Divider()
@@ -86,6 +109,10 @@ struct PopoverView: View {
             VaultErrorView(message: error)
         } else if model.accounts.isEmpty {
             EmptyVaultView()
+        } else if inFolder.isEmpty, case .folder(let id) = folder {
+            Text("No Accounts in “\(model.folder(id)?.name ?? "")”")
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if visible.isEmpty {
             Text("No matching Accounts")
                 .foregroundStyle(.secondary)
@@ -122,12 +149,12 @@ struct PopoverView: View {
 
     /// Drops `draggedID` onto `targetID`'s place in the Vault order (only offered while unfiltered).
     private func reorder(_ draggedID: Account.ID, onto targetID: Account.ID) {
-        let ids = model.accounts.map(\.id)
+        let ids = inFolder.map(\.id)
         guard draggedID != targetID,
               let from = ids.firstIndex(of: draggedID),
               let to = ids.firstIndex(of: targetID) else { return }
         do {
-            try model.move(fromOffsets: IndexSet(integer: from), toOffset: from < to ? to + 1 : to)
+            try model.move(fromOffsets: IndexSet(integer: from), toOffset: from < to ? to + 1 : to, among: ids)
         } catch {
             let alert = NSAlert()
             alert.messageText = "Couldn’t save the new order"
@@ -225,6 +252,43 @@ private struct ReorderableRow: ViewModifier {
                     Rectangle().fill(Color.accentColor).frame(height: 2).padding(.horizontal, 8)
                 }
             }
+    }
+}
+
+/// The popover's Folder switcher: All, then each Folder, one click each. Scrolls sideways when long.
+private struct FolderSwitcher: View {
+    let folders: [Folder]
+    @Binding var selection: FolderSelection
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 4) {
+                chip("All", .all)
+                ForEach(folders) { folder in
+                    chip(folder.name, .folder(folder.id))
+                }
+            }
+            .padding(.horizontal, 10)
+            .padding(.bottom, 8)
+        }
+    }
+
+    private func chip(_ title: String, _ value: FolderSelection) -> some View {
+        let isSelected = selection == value
+        return Button {
+            selection = value
+        } label: {
+            Text(title)
+                .font(.caption.weight(isSelected ? .semibold : .regular))
+                .lineLimit(1)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 3)
+                .background(isSelected ? Color.accentColor.opacity(0.2) : Color.primary.opacity(0.06), in: Capsule())
+                .foregroundStyle(isSelected ? Color.accentColor : Color.primary)
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 

@@ -48,6 +48,8 @@ extension AddMenu where MenuLabel == Label<Text, Image> {
 struct AddFlow {
     let model: AppModel
     let screenScanner: ScreenScanner
+    /// The Folder new Accounts go into: the one the Manage window shows.
+    let folder: Folder.ID?
     let present: (ManageSheet) -> Void
 
     func perform(_ action: AddAction) {
@@ -55,9 +57,14 @@ struct AddFlow {
         case .pasteURI:
             present(.pasteURI)
         case .enterManually:
-            present(.accountForm(AccountFormRequest()))
+            present(.accountForm(AccountFormRequest(folderID: folder)))
         case .scanFromScreen:
-            Task { if let request = await screenScanner.scan() { present(.accountForm(request)) } }
+            Task {
+                if var request = await screenScanner.scan() {
+                    request.folderID = folder
+                    present(.accountForm(request))
+                }
+            }
         case .importFromFiles:
             Task { await importFromFiles() }
         }
@@ -82,7 +89,7 @@ struct AddFlow {
         // Every chosen file yields at least one input, so the summary shows even if all were skipped.
         let inputs = imageInputs + backupInputs
         do {
-            present(.importSummary(ImportReport(summary: try model.importAccounts(from: inputs))))
+            present(.importSummary(ImportReport(summary: try model.importAccounts(from: inputs, into: folder))))
         } catch {
             present(.importSummary(ImportReport(failure: "Couldn’t save the imported Accounts: \(error.localizedDescription) Nothing was added.")))
         }

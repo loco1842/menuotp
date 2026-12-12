@@ -59,6 +59,21 @@ private struct AccountEditForm: View {
                 }
             }
             Section {
+                Picker("Folder", selection: Binding(
+                    get: { account.folderID },
+                    set: { folder in
+                        do { try model.setFolder(of: account.id, to: folder) } catch {
+                            saveError = "Couldn’t move the Account: \(error.localizedDescription)"
+                        }
+                    }
+                )) {
+                    Text("None").tag(Folder.ID?.none)
+                    ForEach(model.folders) { folder in
+                        Text(folder.name).tag(Folder.ID?.some(folder.id))
+                    }
+                }
+            }
+            Section {
                 // Masked until the owner authenticates; never editable.
                 LabeledContent("Secret") { secretField }
                 if let revealProblem {

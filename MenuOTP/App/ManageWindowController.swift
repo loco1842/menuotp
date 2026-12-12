@@ -20,6 +20,8 @@ enum ManageRequest: Equatable {
 @Observable
 final class ManageNavigation {
     var tab: ManageTab = .accounts
+    /// The Folder the Accounts tab shows; new Accounts added there go into it.
+    var folder: FolderSelection = .all
     /// A request from the popover (Add action or Edit); handled once by the window, then cleared.
     var pendingRequest: ManageRequest?
 }

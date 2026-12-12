@@ -10,6 +10,7 @@ public final class Preferences {
         public static let autoBackupEnabled = "autoBackupEnabled"
         public static let autoBackupFolder = "autoBackupFolder"
         public static let lastAutoBackupAt = "lastAutoBackupAt"
+        public static let popoverFolderID = "popoverFolderID"
     }
 
     /// Allowed clipboard-clear delays, in seconds.
@@ -53,6 +54,12 @@ public final class Preferences {
     public var lastAutoBackupAt: Date? {
         get { defaults.object(forKey: Key.lastAutoBackupAt) as? Date }
         set { defaults.set(newValue, forKey: Key.lastAutoBackupAt) }
+    }
+
+    /// The Folder the popover showed last, or nil for All.
+    public var popoverFolderID: UUID? {
+        get { defaults.string(forKey: Key.popoverFolderID).flatMap(UUID.init(uuidString:)) }
+        set { defaults.set(newValue?.uuidString, forKey: Key.popoverFolderID) }
     }
 
     /// Whether launch at login's on-by-default has been applied (on first launch).

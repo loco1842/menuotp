@@ -36,6 +36,10 @@ _Avoid_: Token, OTP, password, PIN
 The length of time, usually 30 seconds, for which a single Code is valid.
 _Avoid_: Interval, step, window
 
+**Folder**:
+A named group of Accounts inside the Vault, such as Work or Personal. An Account is in at most one Folder.
+_Avoid_: Group, category, tag, separate vault
+
 **Vault**:
 Every Account the app holds, together with their order, kept as a single unit.
 _Avoid_: Collection, store, database, keychain

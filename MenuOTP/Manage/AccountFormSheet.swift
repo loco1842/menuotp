@@ -12,6 +12,8 @@ struct AccountFormRequest: Identifiable {
     var algorithm: Algorithm = .sha1
     var digits = 6
     var period = 30
+    /// The Folder the new Account goes into (the one the Manage window shows), or nil for none.
+    var folderID: Folder.ID?
     /// Shown above the form, e.g. when the clipboard held no valid URI.
     var notice: String?
 }
@@ -85,6 +87,14 @@ struct AccountFormSheet: View {
                     if let linkProblem = link.problem {
                         Text(linkProblem).font(.caption).foregroundStyle(.red)
                     }
+                    if !model.folders.isEmpty {
+                        Picker("Folder", selection: $form.folderID) {
+                            Text("None").tag(Folder.ID?.none)
+                            ForEach(model.folders) { folder in
+                                Text(folder.name).tag(Folder.ID?.some(folder.id))
+                            }
+                        }
+                    }
                 }
                 Section {
                     // Masked, even when pre-filled from a URI or scan: the Secret is never shown in clear.
@@ -149,7 +159,8 @@ struct AccountFormSheet: View {
             secret: secret,
             algorithm: form.algorithm,
             digits: form.digits,
-            period: form.period
+            period: form.period,
+            folderID: model.folder(form.folderID)?.id
         )
         do {
             let account = try model.add(draft)

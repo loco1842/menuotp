@@ -22,6 +22,8 @@ public struct Account: Identifiable, Hashable, Sendable, Codable {
     public var label: String?
     public var displayName: String?
     public var link: URL?
+    /// The Folder the Account is filed in, or nil for none (ADR-0006).
+    public var folderID: Folder.ID?
     public let secret: Secret
     public let algorithm: Algorithm
     public let digits: Int
@@ -38,6 +40,7 @@ public struct Account: Identifiable, Hashable, Sendable, Codable {
         algorithm: Algorithm = .sha1,
         digits: Int = 6,
         period: Int = 30,
+        folderID: Folder.ID? = nil,
         addedAt: Date
     ) {
         self.id = id
@@ -49,6 +52,7 @@ public struct Account: Identifiable, Hashable, Sendable, Codable {
         self.algorithm = algorithm
         self.digits = digits
         self.period = period
+        self.folderID = folderID
         self.addedAt = addedAt
     }
 
