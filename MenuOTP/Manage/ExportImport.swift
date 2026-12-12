@@ -40,6 +40,8 @@ enum ExportImport {
 
         var password: String?
         var message = "Enter the password this export was saved with."
+        // Set when an entry couldn't be read; reported only if no later entry is an export.
+        var unreadable = false
         for entry in candidates {
             while true {
                 if entry.isEncrypted, password == nil {
@@ -60,13 +62,14 @@ enum ExportImport {
                     message = "The password is wrong. Try again."
                     continue
                 case .failure(.unsupported), .failure(.malformed):
-                    // Damaged, or a zip MenuOTP can't read: say so rather than "no export found".
-                    return .failure(.unreadableZip)
+                    // Damaged, or a kind MenuOTP can't read: try the next entry, and if none is an
+                    // export, say the zip is unreadable rather than "no export found".
+                    unreadable = true
                 }
                 break   // on to the next candidate
             }
         }
-        return .failure(.noExportInZip)
+        return .failure(unreadable ? .unreadableZip : .noExportInZip)
     }
 
     private static func askPassword(_ source: String, message: String) -> String? {
