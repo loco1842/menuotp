@@ -23,7 +23,8 @@ struct QuickCodeTab: View {
         Form {
             Section {
                 // Grouped forms right-align a labelled field; this one is full width and reads left to right.
-                SecureField("Secret", text: $secretText, prompt: Text("Secret or otpauth:// link"))
+                TextField("Secret", text: $secretText, prompt: Text("Secret or otpauth:// link"))
+                    .autocorrectionDisabled()
                     .labelsHidden()
                     .multilineTextAlignment(.leading)
                     .font(.body.monospaced())
