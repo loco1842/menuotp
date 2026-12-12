@@ -33,6 +33,7 @@ final class ManageWindowController {
     private var window: NSWindow?
     private let navigation = ManageNavigation()
     private let quickCodeInput = QuickCodeInput()
+    private let toasts = ToastCenter()
     private lazy var screenScanner = ScreenScanner(
         closePopover: closePopover,
         hideManage: { [weak self] in self?.window?.orderOut(nil) },
@@ -74,7 +75,7 @@ final class ManageWindowController {
     private func makeWindow() -> NSWindow {
         let window = NSWindow(contentViewController: NSHostingController(
             rootView: ManageWindow().environment(model).environment(navigation).environment(screenScanner)
-                .environment(quickCodeInput).environment(autoBackup)
+                .environment(quickCodeInput).environment(autoBackup).environment(toasts)
         ))
         window.title = "MenuOTP"
         window.styleMask = [.titled, .closable, .miniaturizable, .resizable]

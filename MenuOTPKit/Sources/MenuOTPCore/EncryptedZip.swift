@@ -132,7 +132,7 @@ public enum EncryptedZip {
     }
 
     /// PBKDF2-HMAC-SHA1 → AES key, HMAC key and the 2-byte password verifier, in that order.
-    static func deriveKeys(password: String, salt: Data) throws(EncryptedZipError)
+    static func deriveKeys(password: String, salt: Data, keyLength: Int = EncryptedZip.keyLength) throws(EncryptedZipError)
         -> (encryption: Data, authentication: Data, verifier: Data) {
         let passwordBytes = Array(password.precomposedStringWithCanonicalMapping.utf8)
         let length = keyLength * 2 + 2

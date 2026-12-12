@@ -70,24 +70,28 @@ struct AddFlow {
         }
     }
 
-    /// Picks one or more images or Backups, decodes the images' QR codes off the main actor, asks
-    /// for each Backup's password, imports everything, and shows the import summary.
+    /// Picks one or more images, Backups or Export Secrets files (.json, or the password-protected .zip),
+    /// decodes the images' QR codes off the main actor, asks for each Backup's and zip's password,
+    /// imports everything, and shows the import summary.
     private func importFromFiles() async {
         let panel = NSOpenPanel()
         panel.title = "Import from Files"
         panel.prompt = "Import"
-        panel.message = "Choose images of otpauth:// QR codes or MenuOTP Backups. You can select several."
+        panel.message = "Choose images of otpauth:// QR codes, MenuOTP Backups, or Export Secrets files (.zip or .json). "
+            + "You can select several."
         panel.allowsMultipleSelection = true
         panel.canChooseDirectories = false
-        panel.allowedContentTypes = [.image, .menuOTPBackup]
+        panel.allowedContentTypes = [.image, .menuOTPBackup, .json, .zip]
         guard panel.runModal() == .OK, !panel.urls.isEmpty else { return }
 
         let isBackup = { (url: URL) in url.pathExtension.lowercased() == Backup.fileExtension }
-        let urls = panel.urls.filter { !isBackup($0) }
+        let isExport = { (url: URL) in ExportImport.isJSON(url) || ExportImport.isZip(url) }
+        let urls = panel.urls.filter { !isBackup($0) && !isExport($0) }
         let backupInputs = await BackupPasswordPrompt.inputs(forBackupsAt: panel.urls.filter(isBackup))
+        let exportInputs = await ExportImport.inputs(for: panel.urls.filter(isExport))
         let imageInputs = await Task.detached { QRCodeDecoder.importInputs(fromImagesAt: urls) }.value
         // Every chosen file yields at least one input, so the summary shows even if all were skipped.
-        let inputs = imageInputs + backupInputs
+        let inputs = imageInputs + backupInputs + exportInputs
         do {
             present(.importSummary(ImportReport(summary: try model.importAccounts(from: inputs, into: folder))))
         } catch {

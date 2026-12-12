@@ -18,6 +18,8 @@ public struct ImportInput: Equatable, Sendable {
         /// A Backup's Accounts, already decoded with `Backup.decode` (e.g. while checking the password
         /// off the main actor), so Import never derives the Backup key again. Imported like `.backup`.
         case backupAccounts([Account], folders: [Folder] = [])
+        /// Export Secrets' JSON (`SecretsExport`); its Accounts keep their fields, Folders and added dates.
+        case secretsExport(Data)
     }
 
     public init(source: String, content: Content) {
@@ -63,6 +65,16 @@ public enum ImportSkipReason: Equatable, Sendable, LocalizedError {
     case unsupportedMigrationParameters
     /// An Account in a Google Authenticator export without a Secret.
     case emptySecret
+    /// A JSON file that isn't a MenuOTP Export Secrets file, or is damaged.
+    case malformedSecretsExport
+    /// An Export Secrets file from a newer MenuOTP.
+    case unsupportedSecretsExportVersion(Int)
+    /// A zip that couldn't be opened (damaged, or a kind of zip MenuOTP can't read).
+    case unreadableZip
+    /// The zip's password prompt was cancelled.
+    case zipPasswordNotEntered
+    /// The zip holds no Export Secrets JSON file.
+    case noExportInZip
 
     public var errorDescription: String? {
         switch self {
@@ -78,6 +90,12 @@ public enum ImportSkipReason: Equatable, Sendable, LocalizedError {
         case .unknownOTPType: "This isn’t a TOTP Account."
         case .unsupportedMigrationParameters: "This Account uses an algorithm or digit count that isn’t supported."
         case .emptySecret: "This Account has no Secret."
+        case .malformedSecretsExport: "The file isn’t a MenuOTP Export Secrets file, or it is damaged."
+        case .unsupportedSecretsExportVersion(let version):
+            "This export was made by a newer version of MenuOTP (format \(version))."
+        case .unreadableZip: "The zip couldn’t be opened. It may be damaged, or use a format MenuOTP can’t read."
+        case .zipPasswordNotEntered: "The zip’s password wasn’t entered."
+        case .noExportInZip: "The zip doesn’t contain a MenuOTP Export Secrets file."
         }
     }
 }
@@ -125,7 +143,7 @@ extension Vault {
         var skipped: [ImportSkip] = []
         var mergedFolders = folders
         for input in inputs {
-            let result = ImportPayload.read(input)
+            let result = ImportPayload.read(input, at: date)
             added += result.drafts.map { draft in
                 var draft = draft
                 draft.folderID = folder
@@ -165,12 +183,18 @@ enum ImportPayload {
 
         /// The whole input skipped for `reason`.
         static func skipped(_ input: ImportInput, _ reason: ImportSkipReason) -> Result {
-            Result(skipped: [ImportSkip(source: input.source, reason: reason)])
+            skipped(input.source, reason)
+        }
+
+        static func skipped(_ source: String, _ reason: ImportSkipReason) -> Result {
+            Result(skipped: [ImportSkip(source: source, reason: reason)])
         }
     }
 
-    static func read(_ input: ImportInput) -> Result {
+    static func read(_ input: ImportInput, at date: Date) -> Result {
         switch input.content {
+        case .secretsExport(let data):
+            return SecretsExport.read(data, source: input.source, at: date)
         case .backup(let data, let password):
             do {
                 let contents = try Backup.open(data, password: password)

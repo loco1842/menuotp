@@ -3,9 +3,9 @@ import MenuOTPCore
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Export Secrets: after the owner authenticates, saves every Account as an `otpauth://` link, one per
-/// line, in a `.txt` file inside a zip encrypted with a password (AES-256), so the Secrets never sit
-/// on disk in plain text.
+/// Export Secrets: after the owner authenticates, saves every Account (plain Secret, `otpauth://` link,
+/// names, Folder, Link, parameters) as a JSON file inside a zip encrypted with a password (AES-256),
+/// so the Secrets never sit on disk in plain text. Import from files… reads the zip or the JSON back.
 @MainActor
 enum ExportLinks {
     /// True when the owner confirmed it's them (Touch ID, Apple Watch or the login password).
@@ -15,7 +15,7 @@ enum ExportLinks {
 
     /// Asks where to save, then writes the encrypted zip. Returns a message when saving fails;
     /// nil when it succeeded or the save panel was cancelled.
-    static func save(accounts: [Account], password: String) -> ExportOutcome {
+    static func save(accounts: [Account], folders: [Folder], password: String) -> ExportOutcome {
         let day = Date.now.formatted(.iso8601.year().month().day())
         let panel = NSSavePanel()
         panel.title = "Export Secrets"
@@ -27,20 +27,21 @@ enum ExportLinks {
         guard panel.runModal() == .OK, let url = panel.url else { return .cancelled }
         do {
             let zip = try EncryptedZip.archive(
-                fileName: "MenuOTP Export \(day).txt",
-                contents: Data(OTPAuthURI.exportText(for: accounts).utf8),
+                fileName: "MenuOTP Export \(day).\(SecretsExport.fileExtension)",
+                contents: try SecretsExport.encode(accounts, folders: folders, exportedAt: .now),
                 password: password,
                 modified: .now
             )
             try writeOwnerOnly(zip, to: url)
-            return .saved
+            return .saved(url)
         } catch {
             return .failed("The export couldn’t be saved: \(error.localizedDescription)")
         }
     }
 
     enum ExportOutcome: Equatable {
-        case saved, cancelled
+        case saved(URL)
+        case cancelled
         case failed(String)
     }
 
@@ -66,6 +67,7 @@ enum ExportLinks {
 /// Export Secrets: asks for the zip's password twice, then saves the encrypted zip.
 struct ExportSheet: View {
     @Environment(AppModel.self) private var model
+    @Environment(ToastCenter.self) private var toasts
     @Environment(\.dismiss) private var dismiss
 
     @State private var password = ""
@@ -77,9 +79,10 @@ struct ExportSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Export Secrets").font(.title2.weight(.semibold))
-            Text("Saves all \(model.accounts.count) Accounts as otpauth:// links in a text file, inside a zip "
-                + "encrypted with this password (AES-256). Open the zip with Keka, The Unarchiver or 7-Zip; "
-                + "Finder’s Archive Utility can’t open it.")
+            Text("Saves all \(model.accounts.count) Accounts as a JSON file (each with its plain Secret, "
+                + "otpauth:// link, names, Folder and parameters) inside a zip encrypted with this password "
+                + "(AES-256). Import from files… reads it back. To open it yourself, use Keka, The Unarchiver "
+                + "or 7-Zip; Finder’s Archive Utility can’t.")
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
@@ -93,7 +96,7 @@ struct ExportSheet: View {
                 Text(problem).font(.caption).foregroundStyle(.secondary)
             }
 
-            Label("Once unzipped, the text file isn’t encrypted: anyone who opens it gets all your Codes. "
+            Label("Once unzipped, the JSON file isn’t encrypted: anyone who opens it gets all your Codes. "
                 + "Delete it once you’ve imported it.",
                   systemImage: "exclamationmark.triangle")
                 .foregroundStyle(.orange)
@@ -108,8 +111,11 @@ struct ExportSheet: View {
                 Button("Cancel") { dismiss() }
                     .keyboardShortcut(.cancelAction)
                 Button("Save Zip…") {
-                    switch ExportLinks.save(accounts: model.accounts, password: password) {
-                    case .saved: dismiss()
+                    switch ExportLinks.save(accounts: model.accounts, folders: model.folders, password: password) {
+                    case .saved(let url):
+                        let count = model.accounts.count
+                        toasts.show("Exported \(count) \(count == 1 ? "Account" : "Accounts")", revealing: url)
+                        dismiss()
                     case .cancelled: break
                     case .failed(let message): saveError = message
                     }

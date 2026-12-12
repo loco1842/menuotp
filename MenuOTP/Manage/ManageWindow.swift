@@ -64,6 +64,7 @@ struct ManageWindow: View {
                 ImportSummarySheet(report: report)
             }
         }
+        .toastOverlay()
         .frame(minWidth: 720, minHeight: 480)
         // A request from the popover: an Add action from its + menu, or Edit… on a row.
         .onChange(of: navigation.pendingRequest, initial: true) { _, request in

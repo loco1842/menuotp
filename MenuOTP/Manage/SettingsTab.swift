@@ -84,6 +84,7 @@ struct SettingsTab: View {
 /// otpauth:// links in a password-protected zip (after Touch ID or the password).
 private struct BackupExportSettings: View {
     @Environment(AppModel.self) private var model
+    @Environment(ToastCenter.self) private var toasts
     @State private var showsBackup = false
     @State private var showsExport = false
     @State private var exportProblem: String?
@@ -108,7 +109,7 @@ private struct BackupExportSettings: View {
                 }
             } label: {
                 Text("Export Secrets")
-                Text("Save every Account as otpauth:// links in a password-protected zip.")
+                Text("Save every Account as JSON (Secrets and otpauth:// links) in a password-protected zip.")
             }
         } header: {
             Text("Backup & Export")
@@ -121,10 +122,12 @@ private struct BackupExportSettings: View {
         .sheet(isPresented: $showsBackup) {
             BackupSheet()
                 .environment(model)
+                .environment(toasts)
         }
         .sheet(isPresented: $showsExport) {
             ExportSheet()
                 .environment(model)
+                .environment(toasts)
         }
         .alert("Export Failed", isPresented: Binding(get: { exportProblem != nil }, set: { if !$0 { exportProblem = nil } })) {
             Button("OK") {}

@@ -26,6 +26,7 @@ struct BackupPasswordRule {
 /// Backup…: saves the whole Vault to a password-encrypted file. The password is never stored.
 struct BackupSheet: View {
     @Environment(AppModel.self) private var model
+    @Environment(ToastCenter.self) private var toasts
     @Environment(\.dismiss) private var dismiss
 
     @State private var password = ""
@@ -92,6 +93,7 @@ struct BackupSheet: View {
         do {
             let data = try await model.backup(password: password)
             try data.write(to: url, options: [.atomic])
+            toasts.show("Backup saved", revealing: url)
             dismiss()
         } catch {
             saveError = "Couldn’t save the Backup: \(error.localizedDescription)"
