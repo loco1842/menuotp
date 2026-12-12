@@ -24,6 +24,7 @@ struct QuickCodeTab: View {
     @Environment(QuickCodeInput.self) private var input
     @State private var copied = false
     @State private var showsParameters = false
+    @State private var isHoveringCode = false
 
     private var secretText: String { input.secretText }
     private var algorithm: Algorithm { input.algorithm }
@@ -57,8 +58,10 @@ struct QuickCodeTab: View {
                     .labelsHidden()
                     .multilineTextAlignment(.leading)
                     .font(.body.monospaced())
-            } footer: {
-                Text("Nothing is saved. The Secret is forgotten when you close this window.")
+                    // Return copies the Code, as there's no Copy button.
+                    .onSubmit {
+                        if case .success(let account)? = result { copy(account.code(at: .now)) }
+                    }
             }
 
             // The Code sits right under the input.
@@ -91,44 +94,76 @@ struct QuickCodeTab: View {
                             withAnimation { showsParameters.toggle() }
                         }
                 }
+            } footer: {
+                Text("Nothing is saved. The Secret is forgotten when you close this window.")
             }
         }
         .formStyle(.grouped)
     }
 
-    @ViewBuilder
+    /// The Code, centred and large; click (or Return in the field) copies it.
     private var codeSection: some View {
-        switch result {
-        case nil:
-            Text("Paste a Secret to see its Code.").foregroundStyle(.secondary)
-        case .failure(let error):
-            Text(error.localizedDescription).foregroundStyle(.red)
-        case .success(let account):
-            TimelineView(.periodic(from: .now, by: 1)) { context in
-                let code = account.code(at: context.date)
-                HStack(spacing: 12) {
-                    CodeText(code: code, size: 28)
-                    CountdownRing(secondsRemaining: code.secondsRemaining, period: account.period, size: 30)
-                    Spacer()
-                    if copied {
-                        Label("Copied", systemImage: "checkmark").foregroundStyle(.green)
-                    }
-                    Button("Copy") { copy(code) }
-                        .keyboardShortcut(.defaultAction)
+        Group {
+            switch result {
+            case nil:
+                Label("Paste a Secret to see its Code", systemImage: "key")
+                    .foregroundStyle(.secondary)
+            case .failure(let error):
+                Label(error.localizedDescription, systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(.red)
+                    .multilineTextAlignment(.center)
+            case .success(let account):
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    codeCard(account.code(at: context.date), period: account.period)
                 }
-                .contentShape(Rectangle())
-                .onTapGesture { copy(code) }
-                .help("Click to copy the Code")
             }
         }
+        .frame(maxWidth: .infinity, minHeight: 120)
+    }
+
+    private func codeCard(_ code: Code, period: Int) -> some View {
+        VStack(spacing: 10) {
+            Text(code.grouped)
+                .font(.system(size: 46, weight: .semibold, design: .rounded).monospacedDigit())
+                .tracking(4)
+                .foregroundStyle(code.isExpiringSoon ? Color.red : Color.primary)
+                .contentTransition(.numericText())
+                .animation(.snappy, value: code.value)
+            HStack(spacing: 8) {
+                CountdownRing(secondsRemaining: code.secondsRemaining, period: period, size: 26)
+                if copied {
+                    Label("Copied", systemImage: "checkmark.circle.fill")
+                        .foregroundStyle(.green)
+                        .transition(.opacity)
+                } else {
+                    Text("Click to copy")
+                        .foregroundStyle(.secondary)
+                        .transition(.opacity)
+                }
+            }
+            .font(.callout)
+        }
+        .padding(.vertical, 16)
+        .frame(maxWidth: .infinity)
+        .background(
+            RoundedRectangle(cornerRadius: 12)
+                .fill(copied ? Color.green.opacity(0.10) : (isHoveringCode ? Color.primary.opacity(0.05) : .clear))
+        )
+        .contentShape(RoundedRectangle(cornerRadius: 12))
+        .onHover { isHoveringCode = $0 }
+        .onTapGesture { copy(code) }
+        .help("Click to copy the Code")
+        .accessibilityAddTraits(.isButton)
+        .accessibilityLabel("Code \(code.value), \(code.secondsRemaining) seconds left")
+        .accessibilityAction { copy(code) }
     }
 
     private func copy(_ code: Code) {
         Clipboard.copy(code)
-        copied = true
+        withAnimation { copied = true }
         Task {
             try? await Task.sleep(for: .milliseconds(1500))
-            copied = false
+            withAnimation { copied = false }
         }
     }
 }
