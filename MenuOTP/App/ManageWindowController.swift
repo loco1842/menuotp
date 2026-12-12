@@ -4,13 +4,15 @@ import Observation
 import SwiftUI
 
 enum ManageTab: Hashable {
-    case accounts, settings
+    case accounts, quickCode, settings
 }
 
 /// What the popover asks the Manage window to do when it opens it.
 enum ManageRequest: Equatable {
     case add(AddAction)
     case edit(Account.ID)
+    /// Open the Quick Code tab (a Code from a pasted Secret, nothing saved).
+    case quickCode
 }
 
 /// Which Manage tab is showing, so ⌘, (Settings…) can switch to the Settings tab.
@@ -48,6 +50,10 @@ final class ManageWindowController {
 
     /// Shows the Accounts tab and handles `request` there (start an Add action, or select an Account to edit).
     func show(_ request: ManageRequest) {
+        if request == .quickCode {
+            show(tab: .quickCode)
+            return
+        }
         navigation.tab = .accounts
         showWindow()
         navigation.pendingRequest = request

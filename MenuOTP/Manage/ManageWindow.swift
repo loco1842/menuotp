@@ -33,6 +33,9 @@ struct ManageWindow: View {
             AccountsTab(selection: $selection)
                 .tabItem { Label("Accounts", systemImage: "person.2") }
                 .tag(ManageTab.accounts)
+            QuickCodeTab()
+                .tabItem { Label("Quick Code", systemImage: "bolt") }
+                .tag(ManageTab.quickCode)
             SettingsTab()
                 .tabItem { Label("Settings", systemImage: "gearshape") }
                 .tag(ManageTab.settings)
@@ -79,6 +82,7 @@ struct ManageWindow: View {
             switch request {
             case .add(let action): addFlow.perform(action)
             case .edit(let id): selection = id
+            case .quickCode: break
             }
         }
     }

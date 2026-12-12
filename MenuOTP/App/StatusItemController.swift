@@ -138,9 +138,17 @@ final class StatusItemController {
         let manage = NSMenuItem(title: "Manage…", action: #selector(manageChosen), keyEquivalent: "")
         manage.target = self
         menu.addItem(manage)
+        let quickCode = NSMenuItem(title: "Quick Code…", action: #selector(quickCodeChosen), keyEquivalent: "")
+        quickCode.target = self
+        menu.addItem(quickCode)
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: "Quit MenuOTP", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
         menu.popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.height + 4), in: button)
+    }
+
+    @objc private func quickCodeChosen() {
+        close()
+        onOpenManage(.quickCode)
     }
 
     @objc private func manageChosen() {
