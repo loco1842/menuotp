@@ -22,7 +22,9 @@ final class AutoBackupController {
 
     @ObservationIgnored private let model: AppModel
     @ObservationIgnored private let preferences = Preferences()
-    @ObservationIgnored private let passwordStore = KeychainVaultStore.appItem(account: "autoBackupPassword")
+    @ObservationIgnored private let passwordStore = KeychainVaultStore.appItem(
+        account: "autoBackupPassword", label: "MenuOTP Automatic Backup password"
+    )
     @ObservationIgnored private var pending: Task<Void, Never>?
 
     init(model: AppModel) {

@@ -24,6 +24,10 @@ public enum Period {
     /// The Period most Accounts use; the popover header's ring and the menubar icon count it down.
     public static let shared = 30
 
+    /// Whether an Account may have this Period: any positive number of seconds. Adding (`otpauth://`)
+    /// and restoring a Backup share this rule, so whatever the Vault holds restores from its Backup.
+    public static func isSupported(_ period: Int) -> Bool { period >= 1 }
+
     /// Whole seconds left in the current Period at `date`, in `1...period`.
     /// A Period below 1 second (only from a damaged Vault) counts as 1 second rather than trapping.
     public static func secondsRemaining(period: Int, at date: Date) -> Int {

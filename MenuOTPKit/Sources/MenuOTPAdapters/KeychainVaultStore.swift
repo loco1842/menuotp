@@ -26,6 +26,8 @@ public struct KeychainVaultStore: RemovableVaultStore {
     public let service: String
     public let account: String
     public let location: Location
+    /// The item's name in Keychain Access and Passwords, set when the item is first created.
+    public let label: String
 
     public struct KeychainError: Error, CustomStringConvertible {
         public let status: OSStatus
@@ -41,11 +43,13 @@ public struct KeychainVaultStore: RemovableVaultStore {
     public init(
         service: String = KeychainVaultStore.defaultService,
         account: String = "vault",
-        location: Location = .dataProtection
+        location: Location = .dataProtection,
+        label: String = "MenuOTP Vault"
     ) {
         self.service = service
         self.account = account
         self.location = location
+        self.label = label
     }
 
     /// The store the app uses: the data protection keychain when the build is signed with the
@@ -55,8 +59,10 @@ public struct KeychainVaultStore: RemovableVaultStore {
 
     /// Another of the app's Keychain items (e.g. the Automatic Backup password), kept in the same
     /// keychain the Vault uses in this build.
-    public static func appItem(account: String) -> KeychainVaultStore {
-        KeychainVaultStore(account: account, location: dataProtectionKeychainIsAvailable() ? .dataProtection : .loginKeychain)
+    /// `label` names it apart from the Vault item, so the two are never mistaken for duplicates.
+    public static func appItem(account: String, label: String) -> KeychainVaultStore {
+        KeychainVaultStore(account: account, location: dataProtectionKeychainIsAvailable() ? .dataProtection : .loginKeychain,
+                           label: label)
     }
 
     private var baseQuery: [String: Any] {
@@ -97,7 +103,7 @@ public struct KeychainVaultStore: RemovableVaultStore {
         case errSecItemNotFound:
             var item = baseQuery
             item.merge(attributes) { _, new in new }
-            item[kSecAttrLabel as String] = "MenuOTP Vault"
+            item[kSecAttrLabel as String] = label
             let addStatus = SecItemAdd(item as CFDictionary, nil)
             guard addStatus == errSecSuccess else { throw KeychainError(status: addStatus) }
         default:

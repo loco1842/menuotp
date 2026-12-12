@@ -57,7 +57,7 @@ public enum OTPAuthURI {
         }
         var period = 30
         if let value = parameters["period"] {
-            guard let parsed = Int(value), parsed > 0 else { throw .invalidPeriod(value) }
+            guard let parsed = Int(value), Period.isSupported(parsed) else { throw .invalidPeriod(value) }
             period = parsed
         }
 

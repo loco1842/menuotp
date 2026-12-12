@@ -21,12 +21,29 @@ enum ExportLinks {
         panel.canCreateDirectories = true
         guard panel.runModal() == .OK, let url = panel.url else { return nil }
         do {
-            try Data(OTPAuthURI.exportText(for: accounts).utf8).write(to: url, options: [.atomic])
-            // Readable by this user only.
-            try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+            try writeOwnerOnly(Data(OTPAuthURI.exportText(for: accounts).utf8), to: url)
             return nil
         } catch {
             return "The export couldn’t be saved: \(error.localizedDescription)"
+        }
+    }
+
+    /// Writes `data` to a file readable by this user only from the moment it holds any Secret
+    /// (an atomic write would publish it with default permissions before a chmod). A failed write
+    /// removes the file rather than leave part of the plaintext behind.
+    private static func writeOwnerOnly(_ data: Data, to url: URL) throws {
+        let descriptor = open(url.path, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW | O_CLOEXEC, 0o600)
+        guard descriptor >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
+        do {
+            // An existing file chosen in the save panel keeps its old mode; tighten it before writing.
+            guard fchmod(descriptor, 0o600) == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+            try handle.write(contentsOf: data)
+            try handle.close()
+        } catch {
+            try? handle.close()
+            try? FileManager.default.removeItem(at: url)
+            throw error
         }
     }
 }

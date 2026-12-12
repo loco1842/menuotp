@@ -191,7 +191,9 @@ struct BackupTests {
             Account(issuer: "Good", secret: secret, digits: 8, period: 300, addedAt: monday),
             Account(issuer: "Seven", label: "alice", secret: secret, digits: 7, addedAt: monday),
             Account(issuer: "Zero", secret: secret, period: 0, addedAt: monday),
-            Account(label: "Long", secret: secret, period: 301, addedAt: monday),
+            Account(label: "Negative", secret: secret, period: -30, addedAt: monday),
+            // Any Period a link can add must restore, however long.
+            Account(issuer: "Long", secret: secret, period: 600, addedAt: monday),
         ]
         let store = InMemoryVaultStore()
         var vault = try Vault(store: store)
@@ -201,12 +203,12 @@ struct BackupTests {
             at: friday
         )
 
-        #expect(summary.added.map(\.issuer) == ["Good"])
+        #expect(summary.added.map(\.issuer) == ["Good", "Long"])
         #expect(summary.skipped == [
             ImportSkip(source: "vault.menuotpbackup", name: "Seven (alice)", reason: .unsupportedBackupParameters),
             ImportSkip(source: "vault.menuotpbackup", name: "Zero", reason: .unsupportedBackupParameters),
-            ImportSkip(source: "vault.menuotpbackup", name: "Long", reason: .unsupportedBackupParameters),
+            ImportSkip(source: "vault.menuotpbackup", name: "Negative", reason: .unsupportedBackupParameters),
         ])
-        #expect(try Vault(store: store).accounts.map(\.issuer) == ["Good"])
+        #expect(try Vault(store: store).accounts.map(\.issuer) == ["Good", "Long"])
     }
 }

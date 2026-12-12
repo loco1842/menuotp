@@ -40,8 +40,8 @@ public enum ImportSkipReason: Equatable, Sendable, LocalizedError {
     case backup(BackupError)
     /// The Backup's password prompt was cancelled, so the file wasn't opened.
     case backupPasswordNotEntered
-    /// An Account in a Backup with a digit count other than 6 or 8, or a Period outside 1…300 seconds
-    /// (reported by name through `ImportSkip.name`).
+    /// An Account in a Backup with a digit count other than 6 or 8, or a Period that isn't a positive
+    /// number of seconds (reported by name through `ImportSkip.name`).
     case unsupportedBackupParameters
     /// The file couldn't be read as an image.
     case unreadableImage
@@ -180,10 +180,11 @@ enum ImportPayload {
     }
 
     /// A Backup's Accounts under new IDs, skipping any whose digits or Period can't produce Codes.
+    /// Every Period an `otpauth://` link can add is accepted, so a Backup always restores what it saved.
     private static func backupResult(_ accounts: [Account], source: String) -> Result {
         var result = Result()
         for account in accounts {
-            if [6, 8].contains(account.digits), (1...300).contains(account.period) {
+            if [6, 8].contains(account.digits), Period.isSupported(account.period) {
                 result.imported.append(account.importedCopy)
             } else {
                 result.skipped.append(ImportSkip(source: source, name: account.summaryName,
