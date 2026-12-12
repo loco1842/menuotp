@@ -22,7 +22,10 @@ struct QuickCodeTab: View {
     var body: some View {
         Form {
             Section {
-                SecureField("Secret or otpauth:// link", text: $secretText)
+                // Grouped forms right-align a labelled field; this one is full width and reads left to right.
+                SecureField("Secret", text: $secretText, prompt: Text("Secret or otpauth:// link"))
+                    .labelsHidden()
+                    .multilineTextAlignment(.leading)
                     .font(.body.monospaced())
             } footer: {
                 Text("Nothing is saved. The Secret is forgotten when you leave this tab.")
