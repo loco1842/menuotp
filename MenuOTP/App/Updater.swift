@@ -83,8 +83,13 @@ final class Updater {
 
     /// A check MenuOTP makes by itself: only while the setting is on, and quietly unless it finds a release.
     func checkAutomatically() {
+        // A Debug build is a development copy: don't offer to replace it with a release.
+        #if DEBUG
+        return
+        #else
         guard preferences.checkForUpdates, current != nil, state == .idle else { return }
         check(userInitiated: false)
+        #endif
     }
 
     /// Asks GitHub for the latest release. One that was asked for shows the window at once and
