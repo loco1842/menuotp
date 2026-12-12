@@ -5,7 +5,11 @@ import os
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    #if DEBUG
+    let model = DemoMode.isOn ? AppModel(store: DemoMode.store()) : AppModel()
+    #else
     let model = AppModel()
+    #endif
     private(set) lazy var autoBackup = AutoBackupController(model: model)
     /// The one network request: GitHub's latest release (ADR-0007).
     let updater = Updater()
@@ -22,6 +26,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         statusItem.install()
+        #if DEBUG
+        // The README demo: made-up Accounts, nothing started in the background (scripts/make-demo.sh).
+        if DemoMode.isOn {
+            DemoMode.run(model: model, statusItem: statusItem, manage: manageWindow)
+            return
+        }
+        #endif
         statusItem.checkForUpdates = { [weak self] in self?.updater.check(userInitiated: true) }
         updater.show = { [weak self] activating in self?.updateWindow.show(activating: activating) }
         updater.start()

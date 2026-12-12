@@ -67,6 +67,21 @@ final class ManageWindowController {
         navigation.pendingRequest = request
     }
 
+    #if DEBUG
+    /// For the README demo (DemoMode): the window, a Folder and Account shown, a Quick Code entered.
+    var demoWindow: NSWindow? { window }
+
+    func demoShow(folder: FolderSelection, select id: Account.ID?) {
+        navigation.folder = folder
+        if let id { show(.edit(id)) } else { show(tab: .accounts) }
+    }
+
+    func demoQuickCode(_ text: String) {
+        quickCodeInput.secretText = text
+        show(tab: .quickCode)
+    }
+    #endif
+
     private func showWindow() {
         let window = window ?? makeWindow()
         self.window = window

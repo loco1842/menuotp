@@ -88,6 +88,11 @@ final class StatusItemController {
         popover.performClose(nil)
     }
 
+    #if DEBUG
+    /// The popover's window, for the README demo's frames.
+    var popoverWindow: NSWindow? { popover.contentViewController?.view.window }
+    #endif
+
     /// Closes the popover after a Code was copied and briefly shows "Copied" under the menubar icon,
     /// since the popover itself is gone by then.
     func closeAfterCopy() {

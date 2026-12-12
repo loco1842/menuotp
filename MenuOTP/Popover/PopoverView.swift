@@ -57,6 +57,11 @@ struct PopoverView: View {
             if case .folder(let id) = folder { Preferences().popoverFolderID = id } else { Preferences().popoverFolderID = nil }
             selectedID = visible.first?.id
         }
+        #if DEBUG
+        // The README demo drives the filter and the Folder (DemoMode).
+        .onChange(of: DemoMode.Driver.shared.query) { _, text in if let text { query = text } }
+        .onChange(of: DemoMode.Driver.shared.folder) { _, selection in if let selection { folder = selection } }
+        #endif
         // A deleted Folder falls back to All.
         .onChange(of: model.folders, initial: true) {
             if case .folder(let id) = folder, model.folder(id) == nil { folder = .all }
