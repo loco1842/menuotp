@@ -1,40 +1,26 @@
 import MenuOTPCore
 import SwiftUI
 
-/// The Manage window's Account list: a Folder picker (with New, Rename and Delete Folder), a filter
-/// field (⌘F; Esc clears it), then the Accounts in that Folder matching the filter with letter icon, main line, second line and Duplicate badge.
-/// Dragging reorders them in the Vault, which the popover shows in the same order.
+/// The Accounts tab's middle column: a filter field (⌘F; Esc clears it), then the Accounts in the
+/// Folder chosen in the Folder column that match it. Drag a row up or down to reorder the Vault (the
+/// popover shows the same order), or onto a Folder to move it there; right-click for Move to Folder.
 struct AccountSidebar: View {
     @Binding var selection: Account.ID?
     @Environment(AppModel.self) private var model
     @Environment(ManageNavigation.self) private var navigation
     @State private var saveError: String?
     @State private var namePrompt: FolderNamePrompt?
-    @State private var folderName = ""
-    @State private var confirmsDeleteFolder = false
     @State private var query = ""
     @FocusState private var isFilterFocused: Bool
-
-    private enum FolderNamePrompt {
-        /// A new Folder; when started from an Account's Move to Folder menu, that Account moves into it.
-        case new(moving: Account.ID? = nil)
-        case rename(Folder)
-    }
 
     private var inFolder: [Account] { model.accounts.in(navigation.folder) }
 
     /// The Accounts in the Folder whose Display Name, Issuer or Label contains the filter text.
     private var visible: [Account] { inFolder.matching(query) }
 
-    private var selectedFolder: Folder? {
-        if case .folder(let id) = navigation.folder { return model.folder(id) }
-        return nil
-    }
-
     var body: some View {
         let duplicates = model.duplicateIDs
         VStack(spacing: 0) {
-            folderBar
             filterField
             Divider()
             List(selection: $selection) {
@@ -42,49 +28,17 @@ struct AccountSidebar: View {
                     AccountSidebarRow(account: account, isDuplicate: duplicates.contains(account.id),
                                       folderName: navigation.folder == .all ? model.folder(account.folderID)?.name : nil)
                         .tag(account.id)
+                        // Lets the row be dropped on a Folder; the list's own reordering keeps working.
+                        .itemProvider { NSItemProvider(object: account.id.uuidString as NSString) }
                         .contextMenu { moveToFolderMenu(account) }
                 }
                 .onMove { offsets, destination in
                     attempt { try model.move(fromOffsets: offsets, toOffset: destination, among: visible.map(\.id)) }
                 }
             }
-            .overlay {
-                if visible.isEmpty, !inFolder.isEmpty, let needle = query.nonEmpty {
-                    Text("No Accounts match “\(needle)”.")
-                        .multilineTextAlignment(.center)
-                        .foregroundStyle(.secondary)
-                        .padding()
-                } else if inFolder.isEmpty, let folder = selectedFolder {
-                    Text("No Accounts in “\(folder.name)”.\nAdd one with the + menu, or use Move to Folder.")
-                        .multilineTextAlignment(.center)
-                        .foregroundStyle(.secondary)
-                        .padding()
-                }
-            }
+            .overlay { emptyMessage }
         }
-        // A deleted Folder can't stay selected.
-        .onChange(of: model.folders) {
-            if case .folder(let id) = navigation.folder, model.folder(id) == nil { navigation.folder = .all }
-        }
-        .alert(namePromptTitle, isPresented: Binding(get: { namePrompt != nil }, set: { if !$0 { namePrompt = nil } })) {
-            TextField("Name", text: $folderName)
-            Button(namePromptAction) { saveFolderName() }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("For example Work, Personal or Testing.")
-        }
-        .confirmationDialog(
-            "Delete the Folder “\(selectedFolder?.name ?? "")”?",
-            isPresented: $confirmsDeleteFolder,
-            titleVisibility: .visible
-        ) {
-            Button("Delete Folder", role: .destructive) {
-                if let folder = selectedFolder { attempt { try model.deleteFolder(folder.id) } }
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Its Accounts are kept, and show under All Accounts without a Folder.")
-        }
+        .folderNamePrompt($namePrompt) { folder in navigation.folder = .folder(folder.id) } onError: { saveError = $0 }
         .alert("Couldn’t save the change", isPresented: Binding(
             get: { saveError != nil },
             set: { if !$0 { saveError = nil } }
@@ -92,6 +46,24 @@ struct AccountSidebar: View {
             Button("OK", role: .cancel) {}
         } message: {
             Text(saveError ?? "")
+        }
+    }
+
+    @ViewBuilder
+    private var emptyMessage: some View {
+        if visible.isEmpty {
+            Group {
+                if let needle = query.nonEmpty, !inFolder.isEmpty {
+                    Text("No Accounts match “\(needle)”.")
+                } else if let folder = model.folder(navigation.folder.folderID) {
+                    Text("No Accounts in “\(folder.name)”.\nAdd one with the + menu, or drag Accounts onto the Folder.")
+                } else if navigation.folder == .unfiled {
+                    Text("Every Account is in a Folder.")
+                }
+            }
+            .multilineTextAlignment(.center)
+            .foregroundStyle(.secondary)
+            .padding()
         }
     }
 
@@ -121,8 +93,7 @@ struct AccountSidebar: View {
         .padding(.horizontal, 8)
         .padding(.vertical, 5)
         .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 6))
-        .padding(.horizontal, 8)
-        .padding(.bottom, 8)
+        .padding(8)
         .background {
             // ⌘F jumps to the filter.
             Button("Filter Accounts") { isFilterFocused = true }
@@ -130,36 +101,6 @@ struct AccountSidebar: View {
                 .opacity(0)
                 .accessibilityHidden(true)
         }
-    }
-
-    /// The Folder picker and its actions menu.
-    private var folderBar: some View {
-        HStack(spacing: 6) {
-            Picker("Folder", selection: Bindable(navigation).folder) {
-                Text("All Accounts").tag(FolderSelection.all)
-                if !model.folders.isEmpty { Divider() }
-                ForEach(model.folders) { folder in
-                    Text(folder.name).tag(FolderSelection.folder(folder.id))
-                }
-            }
-            .labelsHidden()
-            Menu {
-                Button("New Folder…") { promptForName(.new()) }
-                if let folder = selectedFolder {
-                    Divider()
-                    Button("Rename “\(folder.name)”…") { promptForName(.rename(folder)) }
-                    Button("Delete “\(folder.name)”…", role: .destructive) { confirmsDeleteFolder = true }
-                }
-            } label: {
-                Image(systemName: "folder.badge.gearshape")
-            }
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
-            .fixedSize()
-            .help("New, rename or delete Folders")
-            .disabled(model.loadError != nil)
-        }
-        .padding(8)
     }
 
     @ViewBuilder
@@ -179,39 +120,8 @@ struct AccountSidebar: View {
                 }
             }
             Divider()
-            Button("New Folder…") { promptForName(.new(moving: account.id)) }
+            Button("New Folder…") { namePrompt = .new(moving: account.id) }
         }
-    }
-
-    private var namePromptTitle: String {
-        if case .rename = namePrompt { return "Rename Folder" }
-        return "New Folder"
-    }
-
-    private var namePromptAction: String {
-        if case .rename = namePrompt { return "Rename" }
-        return "Create"
-    }
-
-    private func promptForName(_ prompt: FolderNamePrompt) {
-        if case .rename(let folder) = prompt { folderName = folder.name } else { folderName = "" }
-        namePrompt = prompt
-    }
-
-    private func saveFolderName() {
-        switch namePrompt {
-        case .new(let moving):
-            attempt {
-                let folder = try model.addFolder(named: folderName)
-                if let moving { try model.setFolder(of: moving, to: folder.id) }
-                navigation.folder = .folder(folder.id)
-            }
-        case .rename(let folder):
-            attempt { try model.renameFolder(folder.id, to: folderName) }
-        case nil:
-            break
-        }
-        namePrompt = nil
     }
 
     private func attempt(_ change: () throws -> Void) {

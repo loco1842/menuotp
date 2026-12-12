@@ -65,7 +65,7 @@ struct ManageWindow: View {
             }
         }
         .toastOverlay()
-        .frame(minWidth: 720, minHeight: 480)
+        .frame(minWidth: 800, minHeight: 480)
         // A request from the popover: an Add action from its + menu, or Edit… on a row.
         .onChange(of: navigation.pendingRequest, initial: true) { _, request in
             guard let request else { return }
@@ -82,21 +82,20 @@ struct ManageWindow: View {
         AddFlow(model: model, screenScanner: screenScanner, folder: currentFolder) { sheet = $0 }
     }
 
-    private var currentFolder: Folder.ID? {
-        if case .folder(let id) = navigation.folder { return id }
-        return nil
-    }
+    private var currentFolder: Folder.ID? { navigation.folder.folderID }
 }
 
-/// Sidebar list on the left, the selected Account's detail on the right.
+/// Three columns, like Mail: Folders, the Accounts in the chosen Folder, and the selected Account's detail.
 private struct AccountsTab: View {
     @Binding var selection: Account.ID?
     @Environment(AppModel.self) private var model
 
     var body: some View {
         HSplitView {
+            FolderColumn()
+                .frame(minWidth: 160, idealWidth: 190, maxWidth: 260)
             AccountSidebar(selection: $selection)
-                .frame(minWidth: 240, idealWidth: 280, maxWidth: 360)
+                .frame(minWidth: 220, idealWidth: 270, maxWidth: 360)
             Group {
                 if let account = model.accounts.first(where: { $0.id == selection }) {
                     AccountDetail(account: account)

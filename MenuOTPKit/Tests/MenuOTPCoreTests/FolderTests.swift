@@ -99,6 +99,7 @@ struct FolderTests {
         #expect(vault.accounts.in(.all).map(\.issuer) == ["GitHub", "Bank", "Jira", "Loose"])
         #expect(vault.accounts.in(.folder(work.id)).map(\.issuer) == ["GitHub", "Jira"])
         #expect(vault.accounts.in(.folder(personal.id)).map(\.issuer) == ["Bank"])
+        #expect(vault.accounts.in(.unfiled).map(\.issuer) == ["Loose"])
         #expect(vault.accounts.in(.folder(UUID())).isEmpty)
     }
 

@@ -86,7 +86,7 @@ final class ManageWindowController {
         ) { [quickCodeInput] _ in
             MainActor.assumeIsolated { quickCodeInput.clear() }
         }
-        window.setContentSize(NSSize(width: 760, height: 520))
+        window.setContentSize(NSSize(width: 900, height: 540))
         window.center()
         window.setFrameAutosaveName("ManageWindow")
         return window

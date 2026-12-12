@@ -29,10 +29,18 @@ public enum FolderError: Error, Equatable, Sendable, LocalizedError {
     }
 }
 
-/// Which Accounts a list shows: every Account, or the Accounts in one Folder.
+/// Which Accounts a list shows: every Account, the Accounts in one Folder, or those in none.
 public enum FolderSelection: Hashable, Sendable {
     case all
     case folder(Folder.ID)
+    /// Accounts that aren't in any Folder.
+    case unfiled
+
+    /// The Folder new Accounts go into while this is shown: the Folder itself, else none.
+    public var folderID: Folder.ID? {
+        if case .folder(let id) = self { return id }
+        return nil
+    }
 }
 
 extension Array where Element == Account {
@@ -41,6 +49,7 @@ extension Array where Element == Account {
         switch selection {
         case .all: self
         case .folder(let id): filter { $0.folderID == id }
+        case .unfiled: filter { $0.folderID == nil }
         }
     }
 }
