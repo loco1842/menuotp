@@ -6,7 +6,8 @@ import os
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = AppModel()
-    private(set) lazy var manageWindow: ManageWindowController = ManageWindowController(model: model) { [weak self] in
+    private(set) lazy var autoBackup = AutoBackupController(model: model)
+    private(set) lazy var manageWindow: ManageWindowController = ManageWindowController(model: model, autoBackup: autoBackup) { [weak self] in
         self?.statusItem.close()
     }
     private(set) lazy var statusItem: StatusItemController = StatusItemController(model: model) { [weak self] action in
@@ -18,12 +19,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem.install()
         GlobalHotkey.onOpenPopover { [weak self] in self?.statusItem.show() }
         applyLaunchAtLoginDefault()
+        autoBackup.start()
     }
 
     /// Quitting before the clear delay must not leave a Code on the clipboard.
     func applicationWillTerminate(_ notification: Notification) {
         Clipboard.clearIfStillOurs()
         model.savePendingEdit()
+        autoBackup.flushOnQuit()
     }
 
     /// Launch at login is on by default: registered on first launch only, so a later opt-out sticks.

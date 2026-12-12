@@ -7,6 +7,9 @@ public final class Preferences {
         public static let clipboardClearSeconds = "clipboardClearSeconds"
         public static let didApplyLaunchAtLoginDefault = "didApplyLaunchAtLoginDefault"
         public static let closeOnCopy = "closeOnCopy"
+        public static let autoBackupEnabled = "autoBackupEnabled"
+        public static let autoBackupFolder = "autoBackupFolder"
+        public static let lastAutoBackupAt = "lastAutoBackupAt"
     }
 
     /// Allowed clipboard-clear delays, in seconds.
@@ -32,6 +35,24 @@ public final class Preferences {
     public var closeOnCopy: Bool {
         get { defaults.object(forKey: Key.closeOnCopy) as? Bool ?? true }
         set { defaults.set(newValue, forKey: Key.closeOnCopy) }
+    }
+
+    /// Whether Automatic Backup is on. Off by default; its password lives in the Keychain.
+    public var autoBackupEnabled: Bool {
+        get { defaults.bool(forKey: Key.autoBackupEnabled) }
+        set { defaults.set(newValue, forKey: Key.autoBackupEnabled) }
+    }
+
+    /// The folder Automatic Backups are written to, or nil before one is chosen.
+    public var autoBackupFolder: URL? {
+        get { defaults.string(forKey: Key.autoBackupFolder).map { URL(filePath: $0, directoryHint: .isDirectory) } }
+        set { defaults.set(newValue?.path, forKey: Key.autoBackupFolder) }
+    }
+
+    /// When the last Automatic Backup was written.
+    public var lastAutoBackupAt: Date? {
+        get { defaults.object(forKey: Key.lastAutoBackupAt) as? Date }
+        set { defaults.set(newValue, forKey: Key.lastAutoBackupAt) }
     }
 
     /// Whether launch at login's on-by-default has been applied (on first launch).

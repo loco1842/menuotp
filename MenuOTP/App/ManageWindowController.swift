@@ -37,9 +37,11 @@ final class ManageWindowController {
         showManage: { [weak self] in self?.show() }
     )
     private let closePopover: () -> Void
+    private let autoBackup: AutoBackupController
 
-    init(model: AppModel, closePopover: @escaping () -> Void = {}) {
+    init(model: AppModel, autoBackup: AutoBackupController, closePopover: @escaping () -> Void = {}) {
         self.model = model
+        self.autoBackup = autoBackup
         self.closePopover = closePopover
     }
 
@@ -70,7 +72,7 @@ final class ManageWindowController {
     private func makeWindow() -> NSWindow {
         let window = NSWindow(contentViewController: NSHostingController(
             rootView: ManageWindow().environment(model).environment(navigation).environment(screenScanner)
-                .environment(quickCodeInput)
+                .environment(quickCodeInput).environment(autoBackup)
         ))
         window.title = "MenuOTP"
         window.styleMask = [.titled, .closable, .miniaturizable, .resizable]

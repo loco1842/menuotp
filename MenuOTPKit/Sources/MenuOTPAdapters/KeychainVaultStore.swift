@@ -53,6 +53,12 @@ public struct KeychainVaultStore: RemovableVaultStore {
     /// login keychain.
     public static func app() -> AppVaultStore { AppVaultStore() }
 
+    /// Another of the app's Keychain items (e.g. the Automatic Backup password), kept in the same
+    /// keychain the Vault uses in this build.
+    public static func appItem(account: String) -> KeychainVaultStore {
+        KeychainVaultStore(account: account, location: dataProtectionKeychainIsAvailable() ? .dataProtection : .loginKeychain)
+    }
+
     private var baseQuery: [String: Any] {
         var query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,

@@ -28,6 +28,9 @@ final class AppModel {
         }
     }
 
+    /// Called after every saved change to the Vault (Automatic Backup listens).
+    var onVaultChange: (() -> Void)?
+
     /// A Manage-window edit still waiting for its debounced save; saved on quit so it isn't lost.
     private var pendingEdit: (() -> Void)?
 
@@ -88,6 +91,12 @@ final class AppModel {
         return try await Task.detached { try Backup.encode(vault, password: password) }.value
     }
 
+    /// The same, synchronously on this thread (used on quit, when there's no time to hop).
+    func backupNow(password: String) throws -> Data {
+        guard let vault else { throw VaultUnavailable() }
+        return try Backup.encode(vault, password: password)
+    }
+
     /// Applies `change` to the Vault and publishes the result; refused while the Vault couldn't be loaded.
     @discardableResult
     private func mutateVault<Result>(_ change: (inout Vault) throws -> Result) throws -> Result {
@@ -95,6 +104,7 @@ final class AppModel {
         let result = try change(&vault)
         self.vault = vault
         accounts = vault.accounts
+        onVaultChange?()
         return result
     }
 }

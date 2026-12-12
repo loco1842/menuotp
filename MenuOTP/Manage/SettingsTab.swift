@@ -2,7 +2,8 @@ import MenuOTPAdapters
 import MenuOTPCore
 import SwiftUI
 
-/// The Manage window's Settings tab: global hotkey, launch at login, close on copy, clipboard-clear delay.
+/// The Manage window's Settings tab: global hotkey, launch at login, close on copy, clipboard-clear delay,
+/// Automatic Backup.
 struct SettingsTab: View {
     @State private var clearSeconds = Preferences().clipboardClearSeconds
     @State private var closeOnCopy = Preferences().closeOnCopy
@@ -49,6 +50,8 @@ struct SettingsTab: View {
             } footer: {
                 Text("Only if the clipboard still holds the copied Code.")
             }
+
+            AutoBackupSettings()
         }
         .formStyle(.grouped)
         .frame(maxWidth: 480)
