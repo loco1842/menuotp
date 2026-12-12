@@ -23,6 +23,7 @@ final class QuickCodeInput {
 struct QuickCodeTab: View {
     @Environment(QuickCodeInput.self) private var input
     @State private var copied = false
+    @State private var showsParameters = false
 
     private var secretText: String { input.secretText }
     private var algorithm: Algorithm { input.algorithm }
@@ -36,6 +37,14 @@ struct QuickCodeTab: View {
     private var result: Result<Account, any Error>? {
         guard !secretText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
         return Result { try QuickCode.account(from: secretText, algorithm: algorithm, digits: digits, period: period) }
+    }
+
+    /// What the Code is actually using: a link's own parameters, or the chosen ones.
+    private var parametersSummary: String {
+        if isLink, case .success(let account)? = result {
+            return "\(account.algorithm.displayName) · \(account.digits) digits · \(account.period)s"
+        }
+        return "\(algorithm.displayName) · \(digits) digits · \(period)s"
     }
 
     var body: some View {
@@ -52,24 +61,37 @@ struct QuickCodeTab: View {
                 Text("Nothing is saved. The Secret is forgotten when you close this window.")
             }
 
-            Section {
-                Picker("Algorithm", selection: $input.algorithm) {
-                    ForEach(Algorithm.allCases, id: \.self) { Text($0.displayName).tag($0) }
-                }
-                Picker("Digits", selection: $input.digits) {
-                    Text("6").tag(6)
-                    Text("8").tag(8)
-                }
-                .pickerStyle(.segmented)
-                Stepper("Period: \(period)s", value: $input.period, in: 10...120, step: 5)
-            } header: {
-                Text("Parameters")
-            } footer: {
-                if isLink { Text("Using the link’s own parameters.") }
-            }
-            .disabled(isLink)
-
+            // The Code sits right under the input.
             Section { codeSection }
+
+            // Rarely needed, so collapsed at the bottom.
+            Section {
+                DisclosureGroup(isExpanded: $showsParameters) {
+                    Group {
+                        Picker("Algorithm", selection: $input.algorithm) {
+                            ForEach(Algorithm.allCases, id: \.self) { Text($0.displayName).tag($0) }
+                        }
+                        Picker("Digits", selection: $input.digits) {
+                            Text("6").tag(6)
+                            Text("8").tag(8)
+                        }
+                        .pickerStyle(.segmented)
+                        Stepper("Period: \(period)s", value: $input.period, in: 10...120, step: 5)
+                    }
+                    .disabled(isLink)
+                    if isLink {
+                        Text("Using the link’s own parameters.").font(.caption).foregroundStyle(.secondary)
+                    }
+                } label: {
+                    // The whole label toggles the section, not just the chevron.
+                    Text("Parameters (\(parametersSummary))")
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                        .onTapGesture {
+                            withAnimation { showsParameters.toggle() }
+                        }
+                }
+            }
         }
         .formStyle(.grouped)
     }
