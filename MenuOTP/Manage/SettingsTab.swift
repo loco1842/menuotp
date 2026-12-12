@@ -101,7 +101,7 @@ private struct BackupExportSettings: View {
                 }
             } label: {
                 Text("Export Secrets")
-                Text("Save every Account as otpauth:// links. Not encrypted; asks for Touch ID or your password.")
+                Text("Save every Account as otpauth:// links. Not encrypted.")
             }
         } header: {
             Text("Backup & Export")
