@@ -14,7 +14,8 @@ struct AccountSidebar: View {
     @State private var confirmsDeleteFolder = false
 
     private enum FolderNamePrompt {
-        case new
+        /// A new Folder; when started from an Account's Move to Folder menu, that Account moves into it.
+        case new(moving: Account.ID? = nil)
         case rename(Folder)
     }
 
@@ -95,7 +96,7 @@ struct AccountSidebar: View {
             }
             .labelsHidden()
             Menu {
-                Button("New Folder…") { promptForName(.new) }
+                Button("New Folder…") { promptForName(.new()) }
                 if let folder = selectedFolder {
                     Divider()
                     Button("Rename “\(folder.name)”…") { promptForName(.rename(folder)) }
@@ -130,7 +131,7 @@ struct AccountSidebar: View {
                 }
             }
             Divider()
-            Button("New Folder…") { promptForName(.new) }
+            Button("New Folder…") { promptForName(.new(moving: account.id)) }
         }
     }
 
@@ -151,8 +152,12 @@ struct AccountSidebar: View {
 
     private func saveFolderName() {
         switch namePrompt {
-        case .new:
-            attempt { navigation.folder = .folder(try model.addFolder(named: folderName).id) }
+        case .new(let moving):
+            attempt {
+                let folder = try model.addFolder(named: folderName)
+                if let moving { try model.setFolder(of: moving, to: folder.id) }
+                navigation.folder = .folder(folder.id)
+            }
         case .rename(let folder):
             attempt { try model.renameFolder(folder.id, to: folderName) }
         case nil:
