@@ -28,6 +28,8 @@ open DerivedData/Build/Products/Debug/MenuOTP.app
 
 `DEVELOPMENT_TEAM` is empty on purpose; a Personal Team build uses the data protection keychain via `keychain-access-groups` in `MenuOTP.entitlements`. The owner runs an installed copy at `~/Applications/MenuOTP.app`.
 
+To release, push a version tag, newer than `MARKETING_VERSION` (`git tag v1.1.0 && git push origin v1.1.0`). `.github/workflows/release.yml` runs `scripts/package-release.sh <version>`, which builds a universal, ad-hoc signed app and puts `MenuOTP-<version>.dmg`, `.zip` and `SHA256SUMS.txt` in `dist/`. It then publishes them as a GitHub release, which the in-app updater installs from (ADR-0007).
+
 The editor may show "No such module MenuOTPCore": a SourceKit indexing glitch, not a build error. Trust the two gates.
 
 ## Architecture
@@ -46,7 +48,7 @@ Two halves, split so all logic is testable without AppKit:
 ## Constraints from the ADRs (`docs/adr/`)
 
 - The whole Vault, Folders included, is **one Keychain item** (ADR-0001, ADR-0006). Every write rewrites the whole blob, and format changes must keep older Vaults and Backups loading.
-- **No network requests of any kind**: no favicons, sync, update checks or telemetry (ADR-0002).
+- **No network requests** (ADR-0002): no favicons, sync or telemetry. The single exception is the updater (ADR-0007): it asks GitHub's API for `loco1842/menuotp`'s latest release (daily while the setting is on, or when asked) and downloads it only when the user installs. Never add another.
 - Showing or exporting a Secret in clear requires owner authentication first (ADR-0004, ADR-0005). Anything copied (Codes, Secrets) goes through the same clipboard clearing.
 - Import always adds and never replaces.
 

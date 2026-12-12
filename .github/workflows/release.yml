@@ -1,0 +1,66 @@
+# Builds a universal, ad-hoc signed MenuOTP.app and publishes it on the Releases page when a version
+# tag (v1.2.3) is pushed: a .dmg to install by hand, the .zip the in-app updater installs (ADR-0007)
+# and SHA256SUMS.txt. Run by hand (Actions › Release › Run workflow) it builds and keeps the files as
+# a workflow artifact instead.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Version
+        id: version
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            version="${GITHUB_REF_NAME#v}"
+          else
+            version="0.0.0-dev.${GITHUB_RUN_NUMBER}"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Core tests
+        run: swift test --package-path MenuOTPKit
+
+      - name: Build and package
+        run: scripts/package-release.sh "${{ steps.version.outputs.version }}" "${{ github.run_number }}"
+
+      - name: Publish the release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --title "MenuOTP $VERSION" \
+            --generate-notes \
+            --notes-file - <<'NOTES'
+          Download `MenuOTP-*.dmg`, open it and drag **MenuOTP** to Applications. MenuOTP isn't signed with an Apple Developer ID, so clear the quarantine flag before opening it the first time:
+
+          ```bash
+          xattr -d com.apple.quarantine /Applications/MenuOTP.app
+          ```
+
+          Already have MenuOTP? It updates itself: **Check for Updates…** in the menu bar icon's right-click menu, or wait for its daily check. After an update macOS may ask once to let MenuOTP use its Keychain items again: choose **Always Allow**.
+          NOTES
+
+      - name: Keep the build
+        if: github.ref_type != 'tag'
+        uses: actions/upload-artifact@v4
+        with:
+          name: MenuOTP-${{ steps.version.outputs.version }}
+          path: dist/*

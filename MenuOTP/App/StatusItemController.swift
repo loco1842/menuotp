@@ -13,6 +13,8 @@ final class StatusItemController {
     @ObservationIgnored private let onOpenManage: (ManageRequest?) -> Void
     @ObservationIgnored private var statusItem: NSStatusItem?
     @ObservationIgnored private lazy var popover: NSPopover = makePopover()
+    /// Check for Updates… in the right-click menu (ADR-0007).
+    @ObservationIgnored var checkForUpdates: () -> Void = {}
 
     init(model: AppModel, onOpenManage: @escaping (ManageRequest?) -> Void) {
         self.model = model
@@ -148,8 +150,15 @@ final class StatusItemController {
         quickCode.target = self
         menu.addItem(quickCode)
         menu.addItem(.separator())
+        let updates = NSMenuItem(title: "Check for Updates…", action: #selector(checkForUpdatesChosen), keyEquivalent: "")
+        updates.target = self
+        menu.addItem(updates)
         menu.addItem(NSMenuItem(title: "Quit MenuOTP", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
         menu.popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.height + 4), in: button)
+    }
+
+    @objc private func checkForUpdatesChosen() {
+        checkForUpdates()
     }
 
     @objc private func quickCodeChosen() {

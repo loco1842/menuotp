@@ -11,6 +11,9 @@ public final class Preferences {
         public static let autoBackupFolder = "autoBackupFolder"
         public static let lastAutoBackupAt = "lastAutoBackupAt"
         public static let popoverFolderID = "popoverFolderID"
+        public static let checkForUpdates = "checkForUpdates"
+        public static let lastUpdateCheck = "lastUpdateCheck"
+        public static let skippedUpdateVersion = "skippedUpdateVersion"
     }
 
     /// Allowed clipboard-clear delays, in seconds.
@@ -60,6 +63,24 @@ public final class Preferences {
     public var popoverFolderID: UUID? {
         get { defaults.string(forKey: Key.popoverFolderID).flatMap(UUID.init(uuidString:)) }
         set { defaults.set(newValue?.uuidString, forKey: Key.popoverFolderID) }
+    }
+
+    /// Whether MenuOTP checks GitHub for a new release by itself (ADR-0007). On by default.
+    public var checkForUpdates: Bool {
+        get { defaults.object(forKey: Key.checkForUpdates) as? Bool ?? true }
+        set { defaults.set(newValue, forKey: Key.checkForUpdates) }
+    }
+
+    /// When a check last reached GitHub.
+    public var lastUpdateCheck: Date? {
+        get { defaults.object(forKey: Key.lastUpdateCheck) as? Date }
+        set { defaults.set(newValue, forKey: Key.lastUpdateCheck) }
+    }
+
+    /// The release the user chose to skip: automatic checks don't offer it again.
+    public var skippedUpdateVersion: AppVersion? {
+        get { defaults.string(forKey: Key.skippedUpdateVersion).flatMap(AppVersion.init) }
+        set { defaults.set(newValue?.description, forKey: Key.skippedUpdateVersion) }
     }
 
     /// Whether launch at login's on-by-default has been applied (on first launch).

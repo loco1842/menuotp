@@ -7,7 +7,12 @@ import os
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = AppModel()
     private(set) lazy var autoBackup = AutoBackupController(model: model)
-    private(set) lazy var manageWindow: ManageWindowController = ManageWindowController(model: model, autoBackup: autoBackup) { [weak self] in
+    /// The one network request: GitHub's latest release (ADR-0007).
+    let updater = Updater()
+    private lazy var updateWindow = UpdateWindowController(updater: updater)
+    private(set) lazy var manageWindow: ManageWindowController = ManageWindowController(
+        model: model, autoBackup: autoBackup, updater: updater
+    ) { [weak self] in
         self?.statusItem.close()
     }
     private(set) lazy var statusItem: StatusItemController = StatusItemController(model: model) { [weak self] action in
@@ -17,6 +22,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         statusItem.install()
+        statusItem.checkForUpdates = { [weak self] in self?.updater.check(userInitiated: true) }
+        updater.show = { [weak self] activating in self?.updateWindow.show(activating: activating) }
+        updater.start()
         GlobalHotkey.onOpenPopover { [weak self] in self?.statusItem.show() }
         applyLaunchAtLoginDefault()
         autoBackup.start()

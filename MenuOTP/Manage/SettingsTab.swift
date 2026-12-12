@@ -54,6 +54,8 @@ struct SettingsTab: View {
             BackupExportSettings()
 
             AutoBackupSettings()
+
+            UpdateSettings()
         }
         .formStyle(.grouped)
         .frame(maxWidth: 480)
@@ -134,5 +136,30 @@ private struct BackupExportSettings: View {
         } message: {
             Text(exportProblem ?? "")
         }
+    }
+}
+
+/// Settings › Updates: the automatic check (the app's one network request, ADR-0007) and Check Now.
+private struct UpdateSettings: View {
+    @Environment(Updater.self) private var updater
+    @State private var checksAutomatically = Preferences().checkForUpdates
+
+    var body: some View {
+        Section {
+            Toggle("Check for updates automatically", isOn: $checksAutomatically)
+            LabeledContent("Version") {
+                HStack(spacing: 8) {
+                    Text(updater.current?.description ?? "unknown").monospacedDigit()
+                    Button("Check Now") { updater.check(userInitiated: true) }
+                        .disabled(updater.state == .checking)
+                }
+            }
+        } header: {
+            Text("Updates")
+        } footer: {
+            Text("Once a day MenuOTP asks GitHub whether a newer release exists. "
+                + "Nothing about your Accounts is sent; it’s the only time MenuOTP uses the network.")
+        }
+        .onChange(of: checksAutomatically) { _, on in Preferences().checkForUpdates = on }
     }
 }

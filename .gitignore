@@ -5,3 +5,5 @@ xcuserdata/
 DerivedData/
 .memsearch/
 .claude/worktrees/
+build/
+dist/
