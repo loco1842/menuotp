@@ -34,6 +34,7 @@ ditto -c -k --sequesterRsrc --keepParent "$app" "dist/MenuOTP-$version.zip"
 staging="$(mktemp -d)"
 cp -R "$app" "$staging/"
 ln -s /Applications "$staging/Applications"
+cp LICENSE NOTICE "$staging/"
 # makehybrid + convert never mounts an image: `hdiutil create -srcfolder` does, and some Macs refuse
 # with "no mountable file systems".
 hdiutil makehybrid -hfs -hfs-volume-name "MenuOTP" -o "$staging.dmg" "$staging"

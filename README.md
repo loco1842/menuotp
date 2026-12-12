@@ -140,3 +140,7 @@ xcodebuild -project MenuOTP.xcodeproj -scheme MenuOTP -derivedDataPath DerivedDa
 ```
 
 New behaviour belongs in `MenuOTPCore`, test-first. Use the terms in [GLOSSARY.md](GLOSSARY.md) and read [`docs/adr/`](docs/adr) before changing how Secrets are stored, shown or sent anywhere. `scripts/make-demo.sh` re-records the demo with made-up Accounts.
+
+## License
+
+[Apache License 2.0](LICENSE) © Loocoo. See [NOTICE](NOTICE).
