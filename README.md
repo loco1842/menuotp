@@ -1,10 +1,6 @@
 <h1 align="center">MenuOTP</h1>
 
 <p align="center">
-  <b>Your 2FA Codes in the menu bar. Press <kbd>⌥</kbd><kbd>⌘</kbd><kbd>T</kbd>, click an Account, and its Code is on your clipboard.</b>
-</p>
-
-<p align="center">
   A native macOS authenticator that keeps its Secrets in your Keychain, stays off the network, and never shows a Secret without Touch ID.
 </p>
 
