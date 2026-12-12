@@ -22,7 +22,7 @@ struct SettingsTab: View {
             }
 
             Section {
-                Toggle("Launch at login", isOn: Binding(get: { launchAtLogin }, set: setLaunchAtLogin))
+                Toggle("Launch at login", isOn: Binding(get: { launchAtLogin }, set: { setLaunchAtLogin($0) }))
                 if requiresApproval {
                     HStack {
                         Text("Needs approval in System Settings.").foregroundStyle(.secondary)
