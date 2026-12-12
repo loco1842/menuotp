@@ -45,3 +45,26 @@ struct OTPAuthURIExportTests {
         #expect(draft.secret == original.secret)
     }
 }
+
+@Suite("Export: every Account as otpauth:// links")
+struct OTPAuthURIListExportTests {
+    @Test func writesOneLinkPerAccountInOrder() throws {
+        let first = try account(issuer: "GitHub", label: "alice")
+        let second = try account(issuer: nil, label: "bob", algorithm: .sha512, digits: 8, period: 60)
+
+        let lines = OTPAuthURI.exportText(for: [first, second]).split(separator: "\n").map(String.init)
+
+        #expect(lines.count == 2)
+        let drafts = try lines.map { try OTPAuthURI.parse($0) }
+        #expect(drafts[0].issuer == "GitHub")
+        #expect(drafts[0].label == "alice")
+        #expect(drafts[1].label == "bob")
+        #expect(drafts[1].algorithm == .sha512)
+        #expect(drafts[1].digits == 8)
+        #expect(drafts[1].period == 60)
+    }
+
+    @Test func endsWithANewline() throws {
+        #expect(OTPAuthURI.exportText(for: [try account(issuer: "A", label: "b")]).hasSuffix("\n"))
+    }
+}

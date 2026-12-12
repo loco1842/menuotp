@@ -95,6 +95,12 @@ public enum OTPAuthURI {
         return "otpauth://totp/\(encode(path, keeping: ":"))?\(query.joined(separator: "&"))"
     }
 
+    /// Every Account as its `otpauth://` URI, one per line in Vault order: a plain-text export
+    /// other authenticators (and password managers) can read. Not encrypted.
+    public static func exportText(for accounts: [Account]) -> String {
+        accounts.map { string(for: $0) + "\n" }.joined()
+    }
+
     /// Percent-encodes everything but unreserved characters (and `keeping`), so spaces, `&`, `+`,
     /// `=` and `/` survive as data.
     private static func encode(_ text: String, keeping extra: String = "") -> String {

@@ -27,6 +27,7 @@ struct ManageWindow: View {
     /// A sheet to present once the current one has finished dismissing (Paste URI → review form).
     @State private var nextSheet: ManageSheet?
     @State private var selection: Account.ID?
+    @State private var exportProblem: String?
 
     var body: some View {
         TabView(selection: Bindable(navigation).tab) {
@@ -50,7 +51,19 @@ struct ManageWindow: View {
                 }
                 .help("Save an encrypted Backup of the whole Vault")
                 .disabled(model.accounts.isEmpty)
+                Button {
+                    Task { exportProblem = await ExportLinks.run(accounts: model.accounts) }
+                } label: {
+                    Label("Export…", systemImage: "square.and.arrow.up")
+                }
+                .help("Export every Account as otpauth:// links (not encrypted; asks for Touch ID or your password)")
+                .disabled(model.accounts.isEmpty)
             }
+        }
+        .alert("Export Failed", isPresented: Binding(get: { exportProblem != nil }, set: { if !$0 { exportProblem = nil } })) {
+            Button("OK") {}
+        } message: {
+            Text(exportProblem ?? "")
         }
         .sheet(item: $sheet, onDismiss: {
             if let next = nextSheet {
