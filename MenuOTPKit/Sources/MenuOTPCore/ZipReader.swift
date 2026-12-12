@@ -1,3 +1,5 @@
+// Compression inflates into a buffer of the declared size, so a crafted zip can't expand past it.
+import Compression
 import CryptoKit
 import Foundation
 
@@ -5,12 +7,12 @@ import Foundation
 public enum ZipReadError: Error, Equatable, Sendable {
     /// Not a zip, or truncated or damaged.
     case malformed
-    /// A zip feature MenuOTP doesn't read: Zip64, the old ZipCrypto encryption, or a compression
-    /// method other than stored or deflate.
+    /// A zip feature MenuOTP doesn't read: Zip64, the old ZipCrypto encryption, a compression
+    /// method other than stored or deflate, or an entry larger than ``ZipReader/maximumEntrySize``.
     case unsupported
     /// The entry is encrypted and no password was given.
     case passwordRequired
-    /// The password doesn't open the entry (or its encrypted data is damaged).
+    /// The password doesn't open the entry.
     case wrongPassword
 }
 
@@ -18,6 +20,10 @@ public enum ZipReadError: Error, Equatable, Sendable {
 /// entries, stored or deflated. That covers MenuOTP's own Export Secrets zip and the zips Keka and
 /// 7-Zip make with AES.
 public enum ZipReader {
+    /// Entries larger than this (compressed or not) aren't read: an export of thousands of Accounts
+    /// is well under 2 MB, and the cap keeps a crafted zip from exhausting memory.
+    public static let maximumEntrySize = 16 << 20
+
     public struct Entry: Equatable, Sendable {
         public let name: String
         public let isEncrypted: Bool
@@ -78,6 +84,7 @@ public enum ZipReader {
 
     /// The decrypted, decompressed contents of `entry`. `password` is needed only when it's encrypted.
     public static func contents(of entry: Entry, in data: Data, password: String?) throws(ZipReadError) -> Data {
+        guard entry.compressedSize <= maximumEntrySize, entry.uncompressedSize <= maximumEntrySize else { throw .unsupported }
         let bytes = [UInt8](data)
         let local = entry.localHeaderOffset
         guard bytes.has(local, 30), bytes.uint(at: local, 4) == 0x0403_4b50 else { throw .malformed }
@@ -103,9 +110,7 @@ public enum ZipReader {
         switch method {
         case 0: plain = compressed
         case 8:
-            // NSData's .zlib is raw DEFLATE (RFC 1951), which is what zip stores.
-            guard let inflated = try? (compressed as NSData).decompressed(using: .zlib) as Data else { throw .malformed }
-            plain = inflated
+            plain = try inflate(compressed, expectedSize: entry.uncompressedSize)
         default: throw .unsupported
         }
         guard plain.count == entry.uncompressedSize else { throw .malformed }
@@ -129,9 +134,35 @@ public enum ZipReader {
         guard Data(verifier) == keys.verifier else { throw .wrongPassword }
         let expected = Data(HMAC<Insecure.SHA1>.authenticationCode(for: Data(encrypted), using: SymmetricKey(data: keys.authentication)))
             .prefix(macLength)
-        guard Data(mac) == expected else { throw .wrongPassword }
+        // The verifier matched, so the password is almost certainly right: a bad MAC means damage.
+        guard Data(mac) == expected else { throw .malformed }
         guard let plain = try? EncryptedZip.aesCTR(Data(encrypted), key: keys.encryption) else { throw .malformed }
         return plain
+    }
+
+    /// Raw DEFLATE (RFC 1951, what zip stores; Compression's ZLIB is raw DEFLATE) into a buffer one
+    /// byte larger than `expectedSize`, so a stream that's longer than declared is caught, not followed.
+    private static func inflate(_ compressed: Data, expectedSize: Int) throws(ZipReadError) -> Data {
+        guard expectedSize > 0 else { return compressed.isEmpty ? Data() : try inflateEmpty(compressed) }
+        guard !compressed.isEmpty else { throw .malformed }
+        var output = [UInt8](repeating: 0, count: expectedSize + 1)
+        let written = compressed.withUnsafeBytes { source in
+            compression_decode_buffer(&output, output.count, source.bindMemory(to: UInt8.self).baseAddress!,
+                                      compressed.count, nil, COMPRESSION_ZLIB)
+        }
+        guard written == expectedSize else { throw .malformed }
+        return Data(output.prefix(written))
+    }
+
+    /// An empty file deflates to a few bytes; anything that inflates to more is damaged.
+    private static func inflateEmpty(_ compressed: Data) throws(ZipReadError) -> Data {
+        var probe = [UInt8](repeating: 0, count: 1)
+        let written = compressed.withUnsafeBytes { source in
+            compression_decode_buffer(&probe, 1, source.bindMemory(to: UInt8.self).baseAddress!,
+                                      compressed.count, nil, COMPRESSION_ZLIB)
+        }
+        guard written == 0 else { throw .malformed }
+        return Data()
     }
 
     private static func aesField(in extra: [UInt8]) -> (version: Int, strength: Int, method: Int)? {

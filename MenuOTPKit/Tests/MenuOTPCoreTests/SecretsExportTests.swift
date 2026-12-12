@@ -135,6 +135,49 @@ struct SecretsExportTests {
         }
     }
 
+    @Test func aDamagedZipWithTheRightPasswordIsReportedAsDamaged() throws {
+        var zip = try EncryptedZip.archive(fileName: "export.json", contents: Fixture.json, password: "pw 12345", modified: friday)
+        let entry = try #require(try ZipReader.entries(in: zip).first)
+        // Flip a byte of the encrypted data: past the 51-byte header, the 16-byte salt and 2-byte verifier.
+        zip[51 + 18 + 5] ^= 0xFF
+        #expect(throws: ZipReadError.malformed) { try ZipReader.contents(of: entry, in: zip, password: "pw 12345") }
+    }
+
+    @Test func anEntryDeclaringMoreThanTheSizeLimitIsRefusedBeforeInflating() throws {
+        var zip = Fixture.plainDeflate
+        let entry = try #require(try ZipReader.entries(in: zip).first)
+        // Declare a 1 GB uncompressed size in the central directory (offset 24 of the header).
+        let end = zip.count - 22
+        let directory = (0..<4).reduce(0) { $0 | Int(zip[end + 16 + $1]) << (8 * $1) }
+        for (index, byte) in [0x00, 0x00, 0x00, 0x40].enumerated() { zip[directory + 24 + index] = UInt8(byte) }
+        let large = try #require(try ZipReader.entries(in: zip).first)
+        #expect(large.name == entry.name)
+        #expect(throws: ZipReadError.unsupported) { try ZipReader.contents(of: large, in: zip, password: nil) }
+    }
+
+    @Test func inflatingStopsAtTheDeclaredSize() throws {
+        // Declare a smaller uncompressed size than the stream really holds: refused, not over-read.
+        var zip = Fixture.plainDeflate
+        let end = zip.count - 22
+        let directory = (0..<4).reduce(0) { $0 | Int(zip[end + 16 + $1]) << (8 * $1) }
+        zip[directory + 24] = 10
+        zip[directory + 25] = 0
+        zip[directory + 26] = 0
+        zip[directory + 27] = 0
+        let entry = try #require(try ZipReader.entries(in: zip).first)
+        #expect(throws: ZipReadError.malformed) { try ZipReader.contents(of: entry, in: zip, password: nil) }
+    }
+
+    @Test func aDeflatedEntryWithNoDataIsMalformedNotATrap() throws {
+        // Declare a compressed size of 0 for a deflated entry that claims a nonzero size.
+        var zip = Fixture.plainDeflate
+        let end = zip.count - 22
+        let directory = (0..<4).reduce(0) { $0 | Int(zip[end + 16 + $1]) << (8 * $1) }
+        for index in 0..<4 { zip[directory + 20 + index] = 0 }
+        let entry = try #require(try ZipReader.entries(in: zip).first)
+        #expect(throws: ZipReadError.malformed) { try ZipReader.contents(of: entry, in: zip, password: nil) }
+    }
+
     @Test func crcMatchesTheStandardCheckValue() {
         #expect(CRC32.checksum(Data("123456789".utf8)) == 0xCBF4_3926)
     }

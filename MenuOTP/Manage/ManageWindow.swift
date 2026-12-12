@@ -72,7 +72,10 @@ struct ManageWindow: View {
             navigation.pendingRequest = nil
             switch request {
             case .add(let action): addFlow.perform(action)
-            case .edit(let id): selection = id
+            case .edit(let id):
+                // Show the Account in the list too: leave a Folder it isn't in.
+                if !model.accounts.in(navigation.folder).contains(where: { $0.id == id }) { navigation.folder = .all }
+                selection = id
             case .quickCode: break
             }
         }

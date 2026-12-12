@@ -38,6 +38,11 @@ struct AccountSidebar: View {
             }
             .overlay { emptyMessage }
         }
+        // Switching Folders drops a selection the new list doesn't show, so the detail never shows an
+        // Account that isn't in the list. (Moving the selected Account out of the Folder keeps it shown.)
+        .onChange(of: navigation.folder) {
+            if let selection, !inFolder.contains(where: { $0.id == selection }) { self.selection = nil }
+        }
         .folderNamePrompt($namePrompt) { folder in navigation.folder = .folder(folder.id) } onError: { saveError = $0 }
         .alert("Couldn’t save the change", isPresented: Binding(
             get: { saveError != nil },

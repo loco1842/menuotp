@@ -59,10 +59,9 @@ enum ExportImport {
                     password = nil
                     message = "The password is wrong. Try again."
                     continue
-                case .failure(.unsupported):
+                case .failure(.unsupported), .failure(.malformed):
+                    // Damaged, or a zip MenuOTP can't read: say so rather than "no export found".
                     return .failure(.unreadableZip)
-                case .failure(.malformed):
-                    break
                 }
                 break   // on to the next candidate
             }

@@ -14,7 +14,7 @@ let package = Package(
     ],
     targets: [
         // All domain logic. Foundation + CryptoKit only (plus CommonCrypto for PBKDF2 and the AES block
-        // cipher, which CryptoKit lacks); never reads the clock.
+        // cipher, which CryptoKit lacks, and Compression for bounded zip inflating); never reads the clock.
         .target(name: "MenuOTPCore"),
         // Platform adapters (Keychain VaultStore, global hotkey, QR decoder).
         .target(
