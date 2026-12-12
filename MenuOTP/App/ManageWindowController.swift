@@ -30,6 +30,7 @@ final class ManageWindowController {
     private let model: AppModel
     private var window: NSWindow?
     private let navigation = ManageNavigation()
+    private let quickCodeInput = QuickCodeInput()
     private lazy var screenScanner = ScreenScanner(
         closePopover: closePopover,
         hideManage: { [weak self] in self?.window?.orderOut(nil) },
@@ -69,10 +70,17 @@ final class ManageWindowController {
     private func makeWindow() -> NSWindow {
         let window = NSWindow(contentViewController: NSHostingController(
             rootView: ManageWindow().environment(model).environment(navigation).environment(screenScanner)
+                .environment(quickCodeInput)
         ))
         window.title = "MenuOTP"
         window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
         window.isReleasedWhenClosed = false
+        // The Quick Code Secret lives only while the window is open.
+        NotificationCenter.default.addObserver(
+            forName: NSWindow.willCloseNotification, object: window, queue: .main
+        ) { [quickCodeInput] _ in
+            MainActor.assumeIsolated { quickCodeInput.clear() }
+        }
         window.setContentSize(NSSize(width: 760, height: 520))
         window.center()
         window.setFrameAutosaveName("ManageWindow")
