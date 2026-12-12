@@ -1,19 +1,17 @@
 import MenuOTPCore
 import SwiftUI
 
-/// Sheets the Manage window can present. Later tickets add cases (backup, import summary).
+/// Sheets the Manage window can present. (Backup… lives in the Settings tab.)
 enum ManageSheet: Identifiable {
     case pasteURI
     case accountForm(AccountFormRequest)
     case importSummary(ImportReport)
-    case backup
 
     var id: String {
         switch self {
         case .pasteURI: "paste-uri"
         case .accountForm(let request): "form-\(request.id)"
         case .importSummary(let report): "import-\(report.id)"
-        case .backup: "backup"
         }
     }
 }
@@ -27,7 +25,6 @@ struct ManageWindow: View {
     /// A sheet to present once the current one has finished dismissing (Paste URI → review form).
     @State private var nextSheet: ManageSheet?
     @State private var selection: Account.ID?
-    @State private var exportProblem: String?
 
     var body: some View {
         TabView(selection: Bindable(navigation).tab) {
@@ -44,26 +41,7 @@ struct ManageWindow: View {
         .toolbar {
             ToolbarItemGroup {
                 AddMenu(onSelect: addFlow.perform)
-                Button {
-                    sheet = .backup
-                } label: {
-                    Label("Backup…", systemImage: "externaldrive.badge.timemachine")
-                }
-                .help("Save an encrypted Backup of the whole Vault")
-                .disabled(model.accounts.isEmpty)
-                Button {
-                    Task { exportProblem = await ExportLinks.run(accounts: model.accounts) }
-                } label: {
-                    Label("Export…", systemImage: "square.and.arrow.up")
-                }
-                .help("Export every Account as otpauth:// links (not encrypted; asks for Touch ID or your password)")
-                .disabled(model.accounts.isEmpty)
             }
-        }
-        .alert("Export Failed", isPresented: Binding(get: { exportProblem != nil }, set: { if !$0 { exportProblem = nil } })) {
-            Button("OK") {}
-        } message: {
-            Text(exportProblem ?? "")
         }
         .sheet(item: $sheet, onDismiss: {
             if let next = nextSheet {
@@ -82,9 +60,6 @@ struct ManageWindow: View {
                     .environment(model)
             case .importSummary(let report):
                 ImportSummarySheet(report: report)
-            case .backup:
-                BackupSheet()
-                    .environment(model)
             }
         }
         .frame(minWidth: 720, minHeight: 480)

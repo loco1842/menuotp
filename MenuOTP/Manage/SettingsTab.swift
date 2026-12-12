@@ -3,7 +3,7 @@ import MenuOTPCore
 import SwiftUI
 
 /// The Manage window's Settings tab: global hotkey, launch at login, close on copy, clipboard-clear delay,
-/// Automatic Backup.
+/// Backup & Export, Automatic Backup.
 struct SettingsTab: View {
     @State private var clearSeconds = Preferences().clipboardClearSeconds
     @State private var closeOnCopy = Preferences().closeOnCopy
@@ -51,6 +51,8 @@ struct SettingsTab: View {
                 Text("Only if the clipboard still holds the copied Code.")
             }
 
+            BackupExportSettings()
+
             AutoBackupSettings()
         }
         .formStyle(.grouped)
@@ -75,5 +77,48 @@ struct SettingsTab: View {
             launchError = "Couldn’t \(enabled ? "turn on" : "turn off") launch at login: \(error.localizedDescription)"
         }
         refreshLaunchAtLogin()
+    }
+}
+
+/// Settings › Backup & Export: an encrypted Backup of the whole Vault, or every Account as
+/// plain-text otpauth:// links (after Touch ID or the password).
+private struct BackupExportSettings: View {
+    @Environment(AppModel.self) private var model
+    @State private var showsBackup = false
+    @State private var exportProblem: String?
+
+    var body: some View {
+        Section {
+            LabeledContent {
+                Button("Back Up…") { showsBackup = true }
+            } label: {
+                Text("Encrypted Backup")
+                Text("Save the whole Vault to a password-protected file.")
+            }
+            LabeledContent {
+                Button("Export…") {
+                    Task { exportProblem = await ExportLinks.run(accounts: model.accounts) }
+                }
+            } label: {
+                Text("Export Secrets")
+                Text("Save every Account as otpauth:// links. Not encrypted; asks for Touch ID or your password.")
+            }
+        } header: {
+            Text("Backup & Export")
+        } footer: {
+            if model.accounts.isEmpty {
+                Text("Add an Account first.")
+            }
+        }
+        .disabled(model.accounts.isEmpty)
+        .sheet(isPresented: $showsBackup) {
+            BackupSheet()
+                .environment(model)
+        }
+        .alert("Export Failed", isPresented: Binding(get: { exportProblem != nil }, set: { if !$0 { exportProblem = nil } })) {
+            Button("OK") {}
+        } message: {
+            Text(exportProblem ?? "")
+        }
     }
 }
