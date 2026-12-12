@@ -61,7 +61,12 @@ struct AccountSidebar: View {
                 if let needle = query.nonEmpty, !inFolder.isEmpty {
                     Text("No Accounts match “\(needle)”.")
                 } else if let folder = model.folder(navigation.folder.folderID) {
-                    Text("No Accounts in “\(folder.name)”.\nAdd one with the + menu, or drag Accounts onto the Folder.")
+                    VStack(spacing: 10) {
+                        Text("No Accounts in “\(folder.name)”.")
+                        // Paste URI with this Folder shown, so the new Account goes into it.
+                        Button("Add new from URI…") { navigation.pendingRequest = .add(.pasteURI) }
+                        Text("Or drag Accounts onto the Folder.").font(.caption)
+                    }
                 } else if navigation.folder == .unfiled {
                     Text("Every Account is in a Folder.")
                 }
