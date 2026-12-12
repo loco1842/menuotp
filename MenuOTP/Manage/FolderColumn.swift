@@ -23,6 +23,12 @@ struct FolderColumn: View {
                         row(folder.name, icon: "folder", count: model.accounts.in(.folder(folder.id)).count,
                             tag: .folder(folder.id))
                             .contextMenu {
+                                // Paste URI with this Folder shown, so the new Account goes into it.
+                                Button("Add new from URI…") {
+                                    navigation.folder = .folder(folder.id)
+                                    navigation.pendingRequest = .add(.pasteURI)
+                                }
+                                Divider()
                                 Button("Rename…") { namePrompt = .rename(folder) }
                                 Button("Delete “\(folder.name)”…", role: .destructive) { folderToDelete = folder }
                             }
