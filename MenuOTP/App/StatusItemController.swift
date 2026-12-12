@@ -108,6 +108,12 @@ final class StatusItemController {
         onOpenManage(nil)
     }
 
+    /// Closes the popover and opens the Quick Code tab (a Code from a pasted Secret, nothing saved).
+    func openQuickCode() {
+        close()
+        onOpenManage(.quickCode)
+    }
+
     /// Closes the popover and starts adding an Account in the Manage window.
     func add(_ action: AddAction) {
         close()
@@ -147,8 +153,7 @@ final class StatusItemController {
     }
 
     @objc private func quickCodeChosen() {
-        close()
-        onOpenManage(.quickCode)
+        openQuickCode()
     }
 
     @objc private func manageChosen() {
